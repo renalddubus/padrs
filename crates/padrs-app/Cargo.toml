@@ -1,0 +1,27 @@
+﻿[package]
+name = "padrs-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "padrs"
+path = "src/main.rs"
+
+[dependencies]
+padrs-core = { path = "../padrs-core" }
+padrs-server = { path = "../padrs-server" }
+padrs-win = { path = "../padrs-win" }
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+tray-icon = "0.28"
+tao = "0.38"
+wry = "0.58"
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+auto-launch = "0.6"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+tracing-appender = "0.2"
+serde_json = "1"
+open = "5"
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_Security", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel"] }

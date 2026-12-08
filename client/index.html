@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Padrs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Padrs">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="theme-points">
+<div id="app">
+  <div id="pair" class="screen hidden">
+    <div class="pair-left">
+      <div class="brand"><span class="logo"><i></i><i></i><i></i><i></i></span><span>Padrs</span></div>
+      <h1>Appairer cette tablette</h1>
+      <p class="lead">Sur le PC, ouvrez le menu Padrs dans la zone de notification, puis tapez ici le code à 6 chiffres affiché.</p>
+      <div id="digits" class="digits"></div>
+      <p id="pair-msg" class="fine">Le code change toutes les 5 minutes et ne sert qu’une fois. Une fois appairée, la tablette se reconnecte toute seule.</p>
+    </div>
+    <div class="pair-right"><div id="keypad" class="keypad"></div></div>
+  </div>
+  <div id="main" class="screen hidden">
+    <div id="header">
+      <button id="back" class="back hidden"><span class="ic" data-i="chevron-left"></span><span id="back-label">Accueil</span></button>
+      <h2 id="title">Accueil</h2>
+      <span id="crumb" class="crumb"></span>
+      <span id="chip" class="chip"><i class="dot"></i><span id="chip-text">Connexion…</span></span>
+    </div>
+    <div id="grid"></div>
+  </div>
+  <div id="boot" class="screen"><div class="boot-text" id="boot-text">Connexion à Padrs…</div></div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

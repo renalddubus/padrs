@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f1efe9; font-size: 15px; }
+  .panel { height: 100%; background: #202227; border: 1px solid #3a3c44; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .sec { padding: 16px 18px; border-bottom: 1px solid #34363d; }
+  .head { display: flex; align-items: center; gap: 14px; padding: 18px; }
+  .logo { width: 48px; height: 48px; border-radius: 12px; background: #17181c; border: 1px solid #3a3c44; position: relative; flex: none; }
+  .logo i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #f1efe9; }
+  .logo i:nth-child(1) { left: 12px; top: 12px; background: #f5a742; } .logo i:nth-child(2) { left: 28px; top: 12px; }
+  .logo i:nth-child(3) { left: 12px; top: 28px; } .logo i:nth-child(4) { left: 28px; top: 28px; }
+  .name { font-size: 20px; font-weight: 700; } .status { font-size: 14px; color: #c5c7ce; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #54d58f; flex: none; }
+  .label { font-size: 12px; letter-spacing: 1.2px; font-weight: 700; color: #9a9ea8; text-transform: uppercase; margin-bottom: 10px; }
+  .code-row { display: flex; align-items: center; justify-content: space-between; }
+  .code { font-size: 44px; font-weight: 700; letter-spacing: 1px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .qr { width: 84px; height: 84px; border-radius: 12px; background: #ebe9e3; display: flex; align-items: center; justify-content: center; padding: 8px; color: #1b1e26; font-size: 13px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .bar { height: 5px; border-radius: 3px; background: #3a3c44; margin: 12px 0 8px; overflow: hidden; width: 200px; }
+  .bar i { display: block; height: 100%; background: #f5a742; width: 0; transition: width 0.9s linear; }
+  .muted { color: #9a9ea8; font-size: 13px; }
+  .dev { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+  .dev svg { width: 28px; height: 28px; flex: none; }
+  .dev .info { flex: 1; min-width: 0; } .dev .n { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button.ghost { background: transparent; color: #f1efe9; border: 1px solid #4a4d57; border-radius: 9px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  button.ghost:hover { background: #2b2d34; }
+  .item { display: flex; align-items: center; gap: 14px; padding: 11px 18px; cursor: pointer; font-size: 16px; }
+  .item:hover { background: #2a2c33; }
+  .item svg { width: 22px; height: 22px; flex: none; }
+  .item .grow { flex: 1; }
+  .box { width: 22px; height: 22px; border-radius: 5px; border: 1.5px solid #6b6e78; background: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+  .box.on { background: #f5a742; border-color: #f5a742; }
+  .box.on::after { content: ""; width: 6px; height: 11px; border: solid #202227; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
+  .menu { padding: 6px 0; border-bottom: 1px solid #34363d; } .menu.last { border-bottom: 0; margin-top: auto; border-top: 1px solid #34363d; }
+  .hint { padding: 0 18px 8px 54px; font-size: 12px; color: #9a9ea8; margin-top: -6px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="head">
+    <div class="logo"><i></i><i></i><i></i><i></i></div>
+    <div><div class="name">Padrs</div><div class="status"><span class="dot" id="dot"></span><span id="status">Démarrage…</span></div></div>
+  </div>
+  <div class="sec" style="border-top:1px solid #34363d">
+    <div class="label">Code d’appairage</div>
+    <div class="code-row"><div class="code" id="code">––– –––</div><div class="qr" id="qr">QR code</div></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="muted" id="left">Nouveau code dans –:––</div>
+    <div class="muted" id="direct" style="margin-top:4px"></div>
+  </div>
+  <div class="sec" style="border-bottom:0; padding-bottom:6px">
+    <div class="label">Appareils appairés</div>
+    <div id="devices"></div>
+  </div>
+  <div class="menu">
+    <div class="item" data-ipc="editor">{{pencil}}<span class="grow">Ouvrir l’éditeur de configuration</span></div>
+    <div class="item" data-ipc="autostart">{{power}}<span class="grow">Démarrer avec Windows</span><span class="box" id="autostart"></span></div>
+    <div class="item" data-ipc="admin">{{shield}}<span class="grow">Lancer en administrateur</span><span class="box" id="admin"></span></div>
+    <div class="hint hidden" id="admin-hint">Pris en compte au prochain démarrage.</div>
+    <div class="item hidden" data-ipc="firewall" id="firewall">{{shield-check}}<span class="grow">Autoriser dans le pare-feu (réseau privé)</span></div>
+    <div class="item" data-ipc="logs">{{file-text}}<span class="grow">Ouvrir les journaux</span></div>
+  </div>
+  <div class="menu last">
+    <div class="item" data-ipc="quit">{{logout}}<span class="grow">Quitter Padrs</span></div>
+  </div>
+</div>
+<script>
+  var MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  var TABLET = '{{device-tablet}}';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function send(m) { window.ipc.postMessage(m); }
+  function fmtDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? parseInt(p[2], 10) + ' ' + MONTHS[parseInt(p[1], 10) - 1] : iso; }
+  window.update = function (s) {
+    $('status').textContent = (s.online ? 'En ligne' : 'Hors ligne') + ' · ' + s.host;
+    $('dot').style.background = s.online ? '#54d58f' : '#e0a040';
+    $('code').textContent = s.code.substring(0, 3) + ' ' + s.code.substring(3);
+    $('bar').style.width = Math.max(0, Math.min(100, (s.left / s.total) * 100)) + '%';
+    var m = Math.floor(s.left / 60), sec = s.left % 60;
+    $('left').textContent = 'Nouveau code dans ' + m + ':' + (sec < 10 ? '0' : '') + sec;
+    $('direct').textContent = s.url ? 'Adresse directe : ' + s.url.replace('http://', '') : 'Réseau local introuvable';
+    if (s.qr && $('qr').getAttribute('data-q') !== s.qr) { $('qr').innerHTML = s.qr; $('qr').setAttribute('data-q', s.qr); }
+    var h = '';
+    for (var i = 0; i < s.devices.length; i++) {
+      var d = s.devices[i];
+      h += '<div class="dev">' + TABLET + '<div class="info"><div class="n">' + esc(d.name) + '</div><div class="muted">Appairé le ' + fmtDate(d.date) + '</div></div><button class="ghost" data-revoke="' + esc(d.id) + '">Révoquer</button></div>';
+    }
+    $('devices').innerHTML = h || '<div class="muted" style="padding-bottom:8px">Aucun appareil appairé</div>';
+    $('autostart').className = 'box' + (s.autostart ? ' on' : '');
+    $('admin').className = 'box' + (s.admin ? ' on' : '');
+    $('admin-hint').className = 'hint' + (s.admin_pending ? '' : ' hidden');
+    $('firewall').className = 'item' + (s.firewall_missing ? '' : ' hidden');
+  };
+  document.addEventListener('click', function (e) {
+    var t = e.target, r = null, it = null;
+    while (t && t !== document) { if (!r && t.getAttribute && t.getAttribute('data-revoke')) { r = t; } if (!it && t.getAttribute && t.getAttribute('data-ipc')) { it = t; } t = t.parentNode; }
+    if (r) { send('revoke:' + r.getAttribute('data-revoke')); }
+    else if (it) { send(it.getAttribute('data-ipc')); }
+  });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { send('hide'); } });
+  send('ready');
+</script>
+</body>
+</html>

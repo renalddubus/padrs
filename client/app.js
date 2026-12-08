@@ -1,0 +1,494 @@
+/* Padrs – client tablette. JavaScript ES5 volontairement (Safari d'iOS 9.3) : pas de let/const, flèches, classes ni fetch. */
+(function () {
+  'use strict';
+
+  var TOKEN_KEY = 'padrs.token';
+  var ws = null, config = null, authed = false, current = 'home', stack = [];
+  var cells = {};            // id -> { el, cell, update(v), tick() }
+  var state = {};            // id -> dernière valeur reçue du PC
+  var local = {};            // états purement locaux (minuteur, pomodoro)
+  var lastMsg = 0, retryTimer = null, digits = '', pairBusy = false;
+  var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+  function $(id) { return document.getElementById(id); }
+  function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (html !== undefined) { e.innerHTML = html; } return e; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtTime(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
+  function addCls(e, c) { e.classList.add(c); }
+  function rmCls(e, c) { e.classList.remove(c); }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  /* ---------- Icônes ---------- */
+  function setIcon(e, spec) {
+    e.innerHTML = '';
+    e.style.webkitMaskImage = ''; e.style.maskImage = ''; e.style.backgroundColor = ''; e.style.backgroundImage = '';
+    if (!spec) { return; }
+    var i = spec.indexOf(':'), kind = i < 0 ? 'tabler' : spec.substring(0, i), val = i < 0 ? spec : spec.substring(i + 1);
+    if (kind === 'emoji') { e.style.backgroundColor = 'transparent'; e.style.fontSize = '40px'; e.style.lineHeight = '44px'; e.textContent = val; return; }
+    if (kind === 'tabler') { var m = 'url("/icons/' + encodeURIComponent(val) + '.svg")'; e.style.webkitMaskImage = m; e.style.maskImage = m; return; }
+    var url = kind === 'img' ? '/img?name=' + encodeURIComponent(val) : '/appicon?id=' + encodeURIComponent(val);
+    e.style.backgroundColor = 'transparent';
+    e.style.backgroundImage = 'url("' + url + '")';
+    e.style.backgroundSize = 'contain'; e.style.backgroundRepeat = 'no-repeat'; e.style.backgroundPosition = 'center';
+  }
+  function icon(spec, cls) { var e = mk('span', 'ic ' + (cls || '')); setIcon(e, spec); return e; }
+  function hydrateIcons() {
+    var list = document.querySelectorAll('[data-i]');
+    for (var i = 0; i < list.length; i++) { setIcon(list[i], list[i].getAttribute('data-i')); }
+  }
+
+  /* ---------- Toucher : touchstart/touchend, sans délai de clic ---------- */
+  var lastTouch = 0;
+  function onTap(e, fn) {
+    var sx = 0, sy = 0, moved = false, active = false;
+    e.addEventListener('touchstart', function (ev) {
+      var t = ev.touches[0]; sx = t.clientX; sy = t.clientY; moved = false; active = true; addCls(e, 'down');
+    }, false);
+    e.addEventListener('touchmove', function (ev) {
+      var t = ev.touches[0]; if (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12) { moved = true; rmCls(e, 'down'); }
+    }, false);
+    e.addEventListener('touchend', function (ev) {
+      rmCls(e, 'down'); lastTouch = Date.now();
+      if (active && !moved) { ev.preventDefault(); fn(ev); }
+      active = false;
+    }, false);
+    e.addEventListener('touchcancel', function () { rmCls(e, 'down'); active = false; }, false);
+    e.addEventListener('click', function (ev) { if (Date.now() - lastTouch > 600) { fn(ev); } }, false);
+  }
+  // Pas de défilement ni de rebond de la page.
+  document.addEventListener('touchmove', function (ev) { ev.preventDefault(); }, false);
+
+  /* ---------- Réseau ---------- */
+  function send(obj) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); } }
+  function setChip(ok, text) { var c = $('chip'); c.className = 'chip' + (ok ? '' : ' off'); $('chip-text').textContent = text; }
+  function deviceName() {
+    var ua = navigator.userAgent;
+    if (/iPad/.test(ua)) { return 'iPad'; }
+    if (/iPhone/.test(ua)) { return 'iPhone'; }
+    if (/Android/.test(ua)) { return 'Tablette Android'; }
+    return 'Navigateur';
+  }
+  function connect() {
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) { return; }
+    clearTimeout(retryTimer);
+    var s;
+    try { s = new WebSocket('ws://' + location.host + '/ws'); } catch (e) { retry(); return; }
+    ws = s; authed = false;
+    s.onopen = function () { lastMsg = Date.now(); };
+    s.onmessage = function (ev) { lastMsg = Date.now(); var m; try { m = JSON.parse(ev.data); } catch (e) { return; } handle(m); };
+    s.onclose = function () { if (ws === s) { ws = null; authed = false; setChip(false, 'Reconnexion…'); retry(); } };
+    s.onerror = function () { try { s.close(); } catch (e) { } };
+  }
+  function retry() { clearTimeout(retryTimer); retryTimer = setTimeout(connect, 1500); }
+
+  function handle(m) {
+    var tok;
+    switch (m.t) {
+      case 'need_auth':
+        tok = null; try { tok = localStorage.getItem(TOKEN_KEY); } catch (e) { }
+        if (tok) { send({ t: 'auth', token: tok }); } else { showPair(); }
+        break;
+      case 'auth_ok':
+        authed = true; hide('pair'); hide('boot'); show('main'); setChip(true, 'Connecté · ' + location.hostname);
+        send({ t: 'view', page: current }); break;
+      case 'paired':
+        try { localStorage.setItem(TOKEN_KEY, m.token); } catch (e) { }
+        pairBusy = false; send({ t: 'auth', token: m.token }); break;
+      case 'denied':
+        pairBusy = false;
+        if (m.reason === 'token') { try { localStorage.removeItem(TOKEN_KEY); } catch (e) { } showPair(); }
+        else { pairError(m.reason); digits = ''; drawDigits(); }
+        break;
+      case 'config':
+        config = m.config; applyTheme();
+        if (!config.pages[current]) { current = 'home'; stack = []; }
+        render(); break;
+      case 'state': mergeState(m.values); break;
+      case 'toast': toast(m.text, m.error); break;
+    }
+  }
+  function hide(id) { addCls($(id), 'hidden'); }
+  function show(id) { rmCls($(id), 'hidden'); }
+
+  /* ---------- Appairage ---------- */
+  function showPair() { hide('main'); hide('boot'); show('pair'); digits = ''; pairBusy = false; drawDigits(); setPairText(); }
+  function setPairText(msg, err) {
+    var p = $('pair-msg');
+    p.className = 'fine' + (err ? ' err' : '');
+    p.textContent = msg || 'Le code change toutes les 5 minutes et ne sert qu’une fois. Une fois appairée, la tablette se reconnecte toute seule.';
+  }
+  function pairError(reason) {
+    setPairText(reason === 'blocked' ? 'Trop d’essais. Réessayez dans 5 minutes.' : 'Code incorrect ou expiré. Vérifiez le code affiché sur le PC.', true);
+  }
+  function drawDigits() {
+    var h = '';
+    for (var i = 0; i < 6; i++) { h += '<i class="' + (i === digits.length ? 'cur' : '') + '">' + (digits.charAt(i) || '') + '</i>'; }
+    $('digits').innerHTML = h;
+  }
+  function buildKeypad() {
+    var kp = $('keypad'), keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+    for (var i = 0; i < keys.length; i++) {
+      (function (k) {
+        var b = mk('button');
+        if (k === '') { b.style.visibility = 'hidden'; }
+        else if (k === 'del') { b.appendChild(icon('backspace', '')); }
+        else { b.textContent = k; }
+        if (k !== '') {
+          onTap(b, function () {
+            if (pairBusy) { return; }
+            if (k === 'del') { digits = digits.substring(0, digits.length - 1); setPairText(); }
+            else if (digits.length < 6) { digits += k; }
+            drawDigits();
+            if (digits.length === 6) { pairBusy = true; send({ t: 'pair', code: digits, name: deviceName() }); }
+          });
+        }
+        kp.appendChild(b);
+      })(keys[i]);
+    }
+  }
+
+  /* ---------- Thème ---------- */
+  function applyTheme() {
+    var b = document.body, t = config.theme || 'points';
+    b.className = 'theme-' + (t === 'custom' ? 'points' : t);
+    var names = ['bg', 'card', 'text', 'muted', 'accent'], css = ['--bg', '--card', '--text', '--muted', '--accent'];
+    for (var i = 0; i < names.length; i++) {
+      if (t === 'custom' && config.custom_theme && config.custom_theme[names[i]]) { b.style.setProperty(css[i], config.custom_theme[names[i]]); }
+      else { b.style.removeProperty(css[i]); }
+    }
+    if (t === 'custom') {
+      b.style.backgroundColor = config.custom_theme.bg; b.style.color = config.custom_theme.text;
+      b.style.setProperty('--accent-bg', 'rgba(255,255,255,0.10)');
+    } else { b.style.backgroundColor = ''; b.style.color = ''; b.style.removeProperty('--accent-bg'); }
+  }
+
+  /* ---------- Navigation et rendu ---------- */
+  function go(page) { stack.push(current); current = page; render(); send({ t: 'view', page: current }); }
+  function goBack() {
+    if (stack.length) { current = stack.pop(); } else { var p = config.pages[current]; current = (p && p.parent) || 'home'; }
+    render(); send({ t: 'view', page: current });
+  }
+
+  function render() {
+    if (!config) { return; }
+    var page = config.pages[current]; if (!page) { current = 'home'; page = config.pages.home; }
+    $('title').textContent = page.name;
+    var hasParent = current !== 'home';
+    $('back').className = 'back' + (hasParent ? '' : ' hidden');
+    var parent = hasParent ? config.pages[page.parent || 'home'] : null;
+    $('back-label').textContent = parent ? parent.name : 'Accueil';
+    $('crumb').textContent = hasParent ? (parent ? parent.name + ' / ' : '') + page.name : '';
+    var grid = $('grid'); grid.innerHTML = ''; cells = {};
+    var occ = {}, i, c, x, y;
+    for (i = 0; i < page.cells.length; i++) {
+      c = page.cells[i]; var sz = c.size || [1, 1];
+      for (x = 0; x < sz[0]; x++) { for (y = 0; y < sz[1]; y++) { occ[(c.pos[0] + x) + ',' + (c.pos[1] + y)] = 1; } }
+      var id = current + ':' + i, built = buildCell(c, id);
+      built.el.setAttribute('data-x', c.pos[0]); built.el.setAttribute('data-y', c.pos[1]);
+      built.el.setAttribute('data-w', sz[0]); built.el.setAttribute('data-h', sz[1]);
+      cells[id] = built; grid.appendChild(built.el);
+      if (state[id] !== undefined && built.update) { built.update(state[id]); }
+    }
+    for (x = 0; x < config.grid.cols; x++) {
+      for (y = 0; y < config.grid.rows; y++) {
+        if (!occ[x + ',' + y]) {
+          var e = mk('div', 'cell empty', 'Case libre');
+          e.setAttribute('data-x', x); e.setAttribute('data-y', y); e.setAttribute('data-w', 1); e.setAttribute('data-h', 1);
+          grid.appendChild(e);
+        }
+      }
+    }
+    layout(); tick();
+  }
+  function layout() {
+    if (!config) { return; }
+    var grid = $('grid'), gap = 16, W = grid.clientWidth, H = grid.clientHeight, cols = config.grid.cols, rows = config.grid.rows;
+    var cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows, kids = grid.children;
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i], x = +k.getAttribute('data-x'), y = +k.getAttribute('data-y'), w = +k.getAttribute('data-w'), h = +k.getAttribute('data-h');
+      k.style.left = Math.round(x * (cw + gap)) + 'px'; k.style.top = Math.round(y * (ch + gap)) + 'px';
+      k.style.width = Math.round(w * cw + (w - 1) * gap) + 'px'; k.style.height = Math.round(h * ch + (h - 1) * gap) + 'px';
+    }
+  }
+  window.addEventListener('resize', layout, false);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); }, false);
+
+  function countKeys(pageId) { var p = config.pages[pageId]; return p ? p.cells.length : 0; }
+
+  function buildCell(c, id) {
+    var el = mk('div', 'cell');
+    if (c.tone) { addCls(el, 'tone-' + c.tone); }
+    var o = { el: el, cell: c };
+    if (c.type === 'folder') {
+      el.appendChild(icon(c.icon, 'big')); el.appendChild(icon('chevron-right', 'chev'));
+      el.appendChild(mk('div', 'txt', '<div class="lab">' + esc(c.label) + '</div><div class="sub">' + esc(c.sublabel || 'Dossier') + ' · ' + countKeys(c.page) + ' touches</div>'));
+      onTap(el, function () { go(c.page); });
+    } else if (c.type === 'button') {
+      buildButton(o, c, id);
+    } else {
+      buildWidget(o, c, id);
+    }
+    return o;
+  }
+
+  var ONOFF_SUB = { dark_mode_toggle: ['Désactivé', 'Activé'], keep_awake_toggle: ['Désactivé', 'Activé'] };
+  function buildButton(o, c, id) {
+    var el = o.el, ic = icon(c.icon, 'big'); el.appendChild(ic);
+    var txt = mk('div', 'txt'); el.appendChild(txt);
+    var ak = c.akind || '';
+    function paint(on) {
+      var label = c.label, sub = c.sublabel, ico = c.icon;
+      if (ak === 'mic_mute_toggle') {
+        if (on) { label = 'Micro coupé'; sub = 'Toucher pour réactiver'; ico = 'microphone-off'; } else { ico = 'microphone'; }
+      } else if (ak === 'volume_mute_toggle') {
+        if (on) { label = 'Son coupé'; sub = 'Toucher pour réactiver'; ico = 'volume-off'; }
+      } else if (ONOFF_SUB[ak]) { sub = ONOFF_SUB[ak][on ? 1 : 0]; }
+      txt.innerHTML = (c.tag ? '<div class="tag">' + esc(c.tag) + '</div>' : '') + '<div class="lab">' + esc(label) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '');
+      setIcon(ic, ico); if (on) { addCls(el, 'on'); } else { rmCls(el, 'on'); }
+    }
+    paint(false);
+    o.update = function (v) { paint(!!(v && v.on)); };
+    onTap(el, function () { addCls(el, 'flash'); setTimeout(function () { rmCls(el, 'flash'); }, 150); send({ t: 'press', id: id }); });
+  }
+
+  /* ----- Curseur ----- */
+  function makeSlider(id, parent, onValue) {
+    var s = mk('div', 'slider', '<div class="trk"></div><div class="fill"></div><div class="knob"></div>');
+    var fill = s.children[1], knob = s.children[2], dragging = false, until = 0, lastSent = 0, md = false;
+    function set(v) { v = clamp01(v); fill.style.width = (v * 100) + '%'; knob.style.left = (v * 100) + '%'; }
+    function pos(ev) { var r = s.getBoundingClientRect(), t = ev.touches && ev.touches.length ? ev.touches[0] : (ev.changedTouches && ev.changedTouches.length ? ev.changedTouches[0] : ev); return clamp01((t.clientX - r.left) / (r.width || 1)); }
+    function move(ev, final) {
+      var v = pos(ev); set(v); onValue(v);
+      var now = Date.now(); if (final || now - lastSent > 70) { lastSent = now; send({ t: 'slider', id: id, value: v }); }
+    }
+    s.addEventListener('touchstart', function (ev) { dragging = true; move(ev); ev.preventDefault(); }, false);
+    s.addEventListener('touchmove', function (ev) { if (dragging) { move(ev); } ev.preventDefault(); }, false);
+    s.addEventListener('touchend', function (ev) { if (dragging) { move(ev, true); } dragging = false; until = Date.now() + 700; ev.preventDefault(); }, false);
+    s.addEventListener('mousedown', function (ev) { md = true; dragging = true; move(ev); }, false);
+    document.addEventListener('mousemove', function (ev) { if (md) { move(ev); } }, false);
+    document.addEventListener('mouseup', function (ev) { if (md) { md = false; move(ev, true); dragging = false; until = Date.now() + 700; } }, false);
+    parent.appendChild(s);
+    return { set: function (v) { if (!dragging && Date.now() > until) { set(v); return true; } return false; } };
+  }
+
+  /* ----- Widgets ----- */
+  var WIDGETS = {};
+  function buildWidget(o, c, id) {
+    var el = o.el, w = c.widget, opt = c.options || {}, fn = WIDGETS[w];
+    if (!fn) { el.appendChild(mk('div', 'txt', '<div class="lab">' + esc(w) + '</div><div class="sub">Widget inconnu</div>')); return; }
+    addCls(el, 'w-' + w);
+    fn(o, el, id, opt, c);
+  }
+
+  WIDGETS.clock = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Horloge</div><div class="big-num"></div><div class="sub"></div>';
+    o.tick = function () {
+      var d = new Date();
+      el.children[1].textContent = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+      el.children[2].textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    };
+    o.tick();
+  };
+
+  WIDGETS.world_clock = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Horloge mondiale</div><div class="rows"></div>';
+    var rows = el.children[1];
+    o.update = function (v) {
+      var h = ''; for (var i = 0; v && i < v.length && i < 5; i++) { h += '<div class="row"><b>' + esc(v[i].time) + '</b><span>' + esc(v[i].name) + '</span></div>'; }
+      rows.innerHTML = h;
+    };
+  };
+
+  function sliderWidget(iconName, mutedIcon, label) {
+    return function (o, el, id) {
+      el.innerHTML = '<div class="sl-head"><span class="ic"></span><span class="nm">' + label + '</span><span class="val">–</span></div><div class="sl-foot"></div>';
+      var head = el.children[0], ic = head.children[0], val = head.children[2], foot = el.children[1];
+      setIcon(ic, iconName);
+      var sl = makeSlider(id, el, function (v) { val.textContent = Math.round(v * 100) + ' %'; });
+      o.update = function (v) {
+        if (!v) { return; }
+        if (sl.set(v.value)) { val.textContent = Math.round(v.value * 100) + ' %'; }
+        if (v.muted) { addCls(el, 'muted-on'); setIcon(ic, mutedIcon); } else { rmCls(el, 'muted-on'); setIcon(ic, iconName); }
+        foot.textContent = v.sub || '';
+      };
+    };
+  }
+  WIDGETS.volume = sliderWidget('volume-2', 'volume-off', 'Volume');
+  WIDGETS.mic = sliderWidget('microphone', 'microphone-off', 'Micro');
+
+  WIDGETS.now_playing = function (o, el, id) {
+    el.innerHTML = '<div class="np-cover">Pochette</div><div class="np-info"><div class="np-eyebrow">LECTURE EN COURS</div><div class="np-title">Rien en lecture</div><div class="np-artist"></div></div><div class="bar np-bar"><i></i></div><div class="np-t1">0:00</div><div class="np-t2">0:00</div>';
+    var cover = el.children[0], title = el.querySelector('.np-title'), artist = el.querySelector('.np-artist'), bar = el.querySelector('.bar > i'), t1 = el.querySelector('.np-t1'), t2 = el.querySelector('.np-t2');
+    var m = { pos: 0, dur: 0, playing: false, at: Date.now(), art: -1 };
+    function paintBar() {
+      var p = m.pos + (m.playing ? (Date.now() - m.at) / 1000 : 0); if (m.dur > 0 && p > m.dur) { p = m.dur; }
+      t1.textContent = fmtTime(p); t2.textContent = fmtTime(m.dur); bar.style.width = (m.dur > 0 ? (p / m.dur) * 100 : 0) + '%';
+    }
+    o.tick = paintBar;
+    o.update = function (v) {
+      if (!v) { return; }
+      title.textContent = v.title || 'Rien en lecture';
+      artist.textContent = v.title ? (v.artist || '') + (v.artist && v.app ? ' · ' : '') + (v.app || '') : '';
+      m.pos = v.pos || 0; m.dur = v.dur || 0; m.playing = !!v.playing; m.at = Date.now();
+      if (v.art !== m.art) {
+        m.art = v.art; cover.innerHTML = '';
+        if (v.art > 0) { var im = new Image(); im.onload = function () { cover.innerHTML = ''; cover.appendChild(im); }; im.src = '/art?v=' + v.art; } else { cover.textContent = 'Pochette'; }
+      }
+      paintBar();
+    };
+    onTap(el, function () { send({ t: 'press', id: id }); });
+  };
+
+  function timerModel(id, secs) {
+    if (!local[id]) { local[id] = { running: false, left: secs, total: secs, end: 0, phase: 'work', done: false }; }
+    return local[id];
+  }
+  function remaining(m) { return Math.max(0, Math.round((m.end - Date.now()) / 1000)); }
+
+  WIDGETS.timer = function (o, el, id, opt) {
+    var m = timerModel(id, (opt.minutes || 5) * 60);
+    el.innerHTML = '<div class="eyebrow">Minuteur</div><div class="big-num"></div><div class="pill"></div>';
+    var num = el.children[1], pill = el.children[2];
+    function paint() {
+      if (m.running) { m.left = remaining(m); if (m.left === 0) { m.running = false; m.done = true; toast('Minuteur terminé'); } }
+      num.textContent = fmtTime(m.left);
+      pill.textContent = m.running ? 'Pause' : (m.done ? 'Terminé · Relancer' : (m.left < m.total ? 'Reprendre' : 'Démarrer'));
+      if (m.running) { addCls(el, 'run'); } else { rmCls(el, 'run'); }
+    }
+    o.tick = paint;
+    onTap(el, function () {
+      if (m.running) { m.running = false; m.left = remaining(m); }
+      else { if (m.done || m.left <= 0) { m.left = m.total; m.done = false; } m.running = true; m.end = Date.now() + m.left * 1000; }
+      paint();
+    });
+    paint();
+  };
+
+  WIDGETS.pomodoro = function (o, el, id, opt) {
+    var work = (opt.work || 25) * 60, rest = (opt['break'] || 5) * 60, m = timerModel(id, work);
+    el.innerHTML = '<div class="eyebrow">Pomodoro</div><div class="big-num"></div><div class="pill"></div>';
+    var eb = el.children[0], num = el.children[1], pill = el.children[2];
+    function paint() {
+      if (m.running) {
+        m.left = remaining(m);
+        if (m.left === 0) {
+          m.phase = m.phase === 'work' ? 'break' : 'work'; m.total = m.phase === 'work' ? work : rest; m.left = m.total; m.end = Date.now() + m.left * 1000;
+          toast(m.phase === 'work' ? 'Au travail !' : 'Pause !');
+        }
+      }
+      eb.textContent = m.phase === 'work' ? 'Pomodoro' : 'Pomodoro · pause';
+      num.textContent = fmtTime(m.left);
+      pill.textContent = m.running ? 'Pause' : (m.left < m.total ? 'Reprendre' : 'Démarrer');
+      if (m.running) { addCls(el, 'run'); } else { rmCls(el, 'run'); }
+    }
+    o.tick = paint;
+    onTap(el, function () {
+      if (m.running) { m.running = false; m.left = remaining(m); } else { m.running = true; m.end = Date.now() + m.left * 1000; }
+      paint();
+    });
+    var hold = null;
+    el.addEventListener('touchstart', function () {
+      hold = setTimeout(function () { m.running = false; m.phase = 'work'; m.total = work; m.left = work; paint(); toast('Pomodoro réinitialisé'); }, 900);
+    }, false);
+    el.addEventListener('touchend', function () { clearTimeout(hold); }, false);
+    el.addEventListener('touchmove', function () { clearTimeout(hold); }, false);
+    paint();
+  };
+
+  var WX = {
+    0: ['Ciel dégagé', 'sun'], 1: ['Peu nuageux', 'sun'], 2: ['Éclaircies', 'cloud'], 3: ['Couvert', 'cloud'], 45: ['Brouillard', 'cloud'], 48: ['Brouillard givrant', 'cloud'],
+    51: ['Bruine', 'cloud-rain'], 53: ['Bruine', 'cloud-rain'], 55: ['Bruine', 'cloud-rain'], 61: ['Pluie faible', 'cloud-rain'], 63: ['Pluie', 'cloud-rain'], 65: ['Forte pluie', 'cloud-rain'],
+    71: ['Neige faible', 'snowflake'], 73: ['Neige', 'snowflake'], 75: ['Forte neige', 'snowflake'], 80: ['Averses', 'cloud-rain'], 81: ['Averses', 'cloud-rain'], 82: ['Fortes averses', 'cloud-rain'],
+    95: ['Orage', 'bolt'], 96: ['Orage', 'bolt'], 99: ['Orage', 'bolt']
+  };
+  WIDGETS.weather = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Météo</div><span class="ic wx-ic"></span><div class="wx-main">–</div><div class="wx-sub">Chargement…</div>';
+    var eb = el.children[0], ic = el.children[1], main = el.children[2], sub = el.children[3];
+    o.update = function (v) {
+      if (!v || v.temp === undefined || v.temp === null) { main.textContent = '–'; sub.textContent = v && v.error ? 'Météo indisponible' : 'Chargement…'; return; }
+      var w = WX[v.code] || ['', 'cloud'];
+      eb.textContent = 'Météo · ' + v.city; main.textContent = Math.round(v.temp) + '°'; setIcon(ic, w[1]);
+      sub.textContent = w[0] + ' · vent ' + Math.round(v.wind) + ' km/h';
+    };
+  };
+
+  function meterRow(label) { return '<div class="meter"><div class="m-l">' + label + '</div><div class="bar"><i></i></div></div>'; }
+  WIDGETS.sysinfo = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Système</div><div class="rows" style="top:54px">' + meterRow('Processeur') + meterRow('Mémoire') + '<div class="row" style="font-size:19px"></div></div>';
+    var bars = el.querySelectorAll('.bar > i'), labs = el.querySelectorAll('.m-l'), net = el.querySelector('.row');
+    o.update = function (v) {
+      if (!v) { return; }
+      bars[0].style.width = v.cpu + '%'; bars[1].style.width = v.mem + '%';
+      labs[0].textContent = 'Processeur · ' + Math.round(v.cpu) + ' %'; labs[1].textContent = 'Mémoire · ' + Math.round(v.mem) + ' %';
+      net.innerHTML = '<span>Réseau ↓ ' + Math.round(v.down) + ' Ko/s · ↑ ' + Math.round(v.up) + ' Ko/s</span>';
+    };
+  };
+
+  WIDGETS.vu_meter = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Niveau sonore</div><div class="vu"></div>';
+    var vu = el.children[1], n = 14, bars = [], i;
+    for (i = 0; i < n; i++) { var b = mk('i'); b.style.left = (i * 7.2) + '%'; vu.appendChild(b); bars.push(b); }
+    o.update = function (v) {
+      var lvl = v && v.level ? v.level : 0, lit = Math.round(Math.pow(lvl, 0.6) * n);
+      for (var j = 0; j < n; j++) { bars[j].style.height = (18 + (j * 82 / n)) + '%'; bars[j].className = j < lit ? (j > n - 4 ? 'hot' : 'lit') : ''; }
+    };
+    o.update({ level: 0 });
+  };
+
+  WIDGETS.slideshow = function (o, el, id, opt) {
+    var img = mk('div', 'slide-img'); el.appendChild(img);
+    var count = 0, idx = -1, timer = null, secs = opt.seconds || 10;
+    function next() {
+      if (!count) { return; }
+      idx = (idx + 1) % count;
+      var u = '/slide?n=' + idx + '&w=' + Math.max(200, el.clientWidth) + '&h=' + Math.max(200, el.clientHeight), im = new Image();
+      im.onload = function () { img.style.backgroundImage = 'url("' + u + '")'; };
+      im.src = u;
+    }
+    o.update = function (v) {
+      var c = v ? v.count : 0;
+      if (c !== count) { count = c; idx = -1; next(); }
+      if (!timer) { timer = setInterval(next, secs * 1000); }
+      if (!count) { img.style.backgroundImage = 'none'; img.innerHTML = '<div style="padding:30px;color:var(--muted);font-size:20px">Aucune photo : choisissez un dossier dans l’éditeur.</div>'; } else { img.innerHTML = ''; }
+    };
+  };
+
+  WIDGETS.battery = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Batteries</div><div class="rows"></div>';
+    var rows = el.children[1];
+    o.update = function (v) {
+      var h = ''; for (var i = 0; v && i < v.length && i < 5; i++) { h += '<div class="row"><b>' + Math.round(v[i].level) + ' %</b><span>' + esc(v[i].name) + '</span></div>'; }
+      rows.innerHTML = h || '<div class="row"><span>Aucun accessoire</span></div>';
+    };
+  };
+
+  function mergeState(values) {
+    for (var id in values) {
+      if (values.hasOwnProperty(id)) { state[id] = values[id]; if (cells[id] && cells[id].update) { cells[id].update(values[id]); } }
+    }
+  }
+
+  /* ---------- Horloge locale et utilitaires ---------- */
+  function tick() { for (var id in cells) { if (cells.hasOwnProperty(id) && cells[id].tick) { cells[id].tick(); } } }
+  setInterval(tick, 1000);
+  setInterval(function () {
+    if (ws && ws.readyState === 1) {
+      if (Date.now() - lastMsg > 20000) { try { ws.close(); } catch (e) { } } else { send({ t: 'get_state' }); }
+    }
+  }, 8000);
+
+  var toastTimer = null;
+  function toast(text, err) {
+    var t = $('toast'); t.textContent = text; t.className = 'toast' + (err ? ' err' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { addCls(t, 'hidden'); }, 2600);
+  }
+
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { connect(); } }, false);
+  window.addEventListener('pageshow', connect, false);
+  onTap($('back'), goBack);
+
+  hydrateIcons(); buildKeypad(); drawDigits(); connect();
+  setTimeout(function () { if (!authed && !ws) { $('boot-text').textContent = 'Padrs est injoignable. Vérifiez que le PC est allumé.'; } }, 6000);
+})();
