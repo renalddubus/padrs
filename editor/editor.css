@@ -70,3 +70,7 @@ textarea { min-height: 70px; resize: vertical; font-family: Consolas, monospace;
 .screens { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .scr-tab { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .scr-tab.on { border-color: var(--accent); color: var(--accent); }
+
+.page-item { flex-wrap: wrap; }
+.page-item .acts { display: flex; gap: 4px; width: 100%; }
+.page-item .acts button.small { padding: 2px 8px; font-size: 12px; }

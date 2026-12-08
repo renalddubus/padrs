@@ -152,8 +152,8 @@ function renderPages() {
       .forEach((id) => {
         out.push(`<div class="page-item ${id === page ? 'on' : ''}" data-page="${esc(id)}" style="margin-left:${depth * 14}px">
           <span class="nm">${esc(cfg.pages[id].name)}</span><span class="n">${cfg.pages[id].cells.length}</span>
-          <button class="small" data-act="rename" data-page="${esc(id)}" title="Renommer">✎</button>
-          ${id === 'home' ? '' : `<button class="small" data-act="page-up" data-page="${esc(id)}" title="Monter">▲</button><button class="small" data-act="page-down" data-page="${esc(id)}" title="Descendre">▼</button><button class="small" data-act="fold-page" data-page="${esc(id)}" title="Convertir en écran de la page parente">▦</button><button class="small danger" data-act="del-page" data-page="${esc(id)}" title="Supprimer">✕</button>`}</div>`);
+          <div class="acts"><button class="small" data-act="rename" data-page="${esc(id)}" title="Renommer">✎</button>
+          ${id === 'home' ? '' : `<button class="small" data-act="page-up" data-page="${esc(id)}" title="Monter">▲</button><button class="small" data-act="page-down" data-page="${esc(id)}" title="Descendre">▼</button><button class="small" data-act="fold-page" data-page="${esc(id)}" title="Convertir en écran de la page parente">▦</button><button class="small danger" data-act="del-page" data-page="${esc(id)}" title="Supprimer">✕</button>`}</div></div>`);
         walk(id, depth + 1);
       });
   };
