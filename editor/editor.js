@@ -87,6 +87,32 @@ Les dossiers qui menaient à cette page seront supprimés.`)) return;
   cfg.order = orderedIds();
   page = target; scr = base; sel = -1; touch(); renderAll();
 }
+// Convertit l'écran affiché en une nouvelle page (dossier) de la page courante.
+function unfoldScreen() {
+  const P = cfg.pages[page], n = nScreens();
+  if (n < 2) return alert('Une page garde au moins un écran.');
+  const name = prompt('Nom de la nouvelle page ?', `${P.name} ${scr + 1}`);
+  if (!name) return;
+  const id = uniquePageId(name), moved = P.cells.filter(onScr), cur = scr, snap = structuredClone(cfg.pages);
+  P.cells = P.cells.filter((c) => !onScr(c));
+  moved.forEach((c) => delete c.screen);
+  moved.filter((c) => c.type === 'folder' && cfg.pages[c.page]).forEach((c) => { cfg.pages[c.page].parent = id; });
+  P.cells.forEach((c) => { if ((c.screen || 0) > cur) setScr(c, c.screen - 1); });
+  P.screens = n - 1; if (P.screens <= 1) delete P.screens;
+  cfg.pages[id] = { name, parent: page, cells: moved };
+  // Dossier d'accès : première place libre, en commençant par l'écran voisin.
+  let placed = false;
+  for (let k = 0; k < n - 1 && !placed; k++) {
+    scr = (Math.min(cur, n - 2) + k) % (n - 1);
+    const pos = firstFree();
+    if (pos) { cells().push(setScreen({ pos, type: 'folder', icon: 'tabler:folder', label: name, sublabel: 'Dossier', page: id })); placed = true; }
+  }
+  if (!placed) {
+    cfg.pages = snap; scr = cur;
+    return alert('Aucune place libre sur les autres écrans pour le dossier d’accès : libérez une case, puis recommencez.');
+  }
+  sel = -1; touch(); renderAll();
+}
 function movePage(id, d) {
   const ord = orderedIds(), sib = ord.filter((k) => (cfg.pages[k].parent || null) === (cfg.pages[id].parent || null));
   const j = sib.indexOf(id) + d; if (j < 0 || j >= sib.length) return;
@@ -183,6 +209,7 @@ function renderGrid() {
   $('#screens').innerHTML = Array.from({ length: n }, (_, k) => `<button class="scr-tab ${k === scr ? 'on' : ''}" data-scr="${k}">Écran ${k + 1}</button>`).join('')
     + '<button class="scr-tab" data-act="add-screen" title="Ajouter un écran (à balayer sur la tablette)">＋ Écran</button>'
     + (n > 1 ? '<button class="scr-tab" data-act="scr-left" title="Déplacer cet écran vers la gauche">◀</button><button class="scr-tab" data-act="scr-right" title="Déplacer cet écran vers la droite">▶</button>' : '')
+    + (n > 1 ? '<button class="scr-tab" data-act="unfold-screen" title="Transformer cet écran en page (dossier)">Convertir en page</button>' : '')
     + (n > 1 ? '<button class="scr-tab" data-act="del-screen" title="Supprimer cet écran et ses cases">Supprimer cet écran</button>' : '');
   const g = $('#grid');
   g.style.gridTemplateColumns = `repeat(${cfg.grid.cols}, 1fr)`;
@@ -374,6 +401,8 @@ document.addEventListener('click', async (e) => {
     e.stopPropagation(); const id = t.dataset.page; foldPage(id, cfg.pages[id].parent && cfg.pages[cfg.pages[id].parent] ? cfg.pages[id].parent : 'home');
   } else if (act === 'fold-folder') {
     foldPage(cells()[sel].page, page);
+  } else if (act === 'unfold-screen') {
+    unfoldScreen();
   } else if (act === 'scr-left' || act === 'scr-right') {
     moveScreen(act === 'scr-left' ? -1 : 1);
   } else if (act === 'add-screen') {
