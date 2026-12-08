@@ -63,6 +63,8 @@ pub enum Action {
     Open { target: String },
     DarkModeToggle,
     KeepAwakeToggle,
+    /// Ouvre une autre page sur la tablette (aucune action sur le PC).
+    OpenPage { page: String },
     Lock,
     Screenshot,
     /// combo : « ctrl+shift+m »
@@ -91,7 +93,7 @@ pub struct Cell {
     pub pos: [u32; 2],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<[u32; 2]>,
-    /// button | folder | widget
+    /// button | widget (l'ancien type « folder » est converti au chargement)
     #[serde(rename = "type")]
     pub kind: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -107,7 +109,7 @@ pub struct Cell {
     pub tone: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<Action>,
-    /// Page cible d'un dossier.
+    /// Ancien champ des dossiers : lu uniquement pour la migration.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub page: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -156,7 +158,12 @@ impl Config {
         let path = Self::path();
         if let Ok(text) = std::fs::read_to_string(&path) {
             match serde_json::from_str::<Config>(&text) {
-                Ok(c) => return c,
+                Ok(mut c) => {
+                    if c.migrate() {
+                        let _ = c.save();
+                    }
+                    return c;
+                }
                 Err(e) => {
                     // On garde le fichier fautif à côté plutôt que de l'écraser.
                     let _ = std::fs::copy(&path, path.with_extension("json.invalide"));
@@ -167,6 +174,22 @@ impl Config {
         let c = Config::default_config();
         let _ = c.save();
         c
+    }
+
+    /// Convertit les anciens dossiers en boutons « ouvrir une page ». Renvoie vrai si la config a changé.
+    pub fn migrate(&mut self) -> bool {
+        let mut changed = false;
+        for page in self.pages.values_mut() {
+            for c in page.cells.iter_mut().filter(|c| c.kind == "folder") {
+                c.kind = "button".into();
+                c.action = Some(Action::OpenPage { page: std::mem::take(&mut c.page) });
+                if c.sublabel == "Dossier" {
+                    c.sublabel.clear();
+                }
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -202,18 +225,37 @@ impl Config {
                     errs.push(format!("page « {pid} », case {i} : hors de la grille"));
                 }
                 match c.kind.as_str() {
-                    "folder" if !self.pages.contains_key(&c.page) => {
-                        errs.push(format!("page « {pid} », case {i} : dossier vers « {} » inconnu", c.page))
+                    "button" => {
+                        if let Some(Action::OpenPage { page: target }) = &c.action {
+                            if !self.pages.contains_key(target) {
+                                errs.push(format!("page « {pid} », case {i} : page « {target} » inconnue"))
+                            } else if self.is_self_or_ancestor(pid, target) {
+                                errs.push(format!("page « {pid} », case {i} : une page ne peut pas ouvrir sa page parente « {target} »"))
+                            }
+                        }
                     }
                     "widget" if c.widget.is_empty() => {
                         errs.push(format!("page « {pid} », case {i} : widget non précisé"))
                     }
-                    "button" | "folder" | "widget" => {}
+                    "widget" => {}
                     other => errs.push(format!("page « {pid} », case {i} : type « {other} » inconnu")),
                 }
             }
         }
         errs
+    }
+
+    /// Vrai si `target` est `page` elle-même ou l'un de ses parents.
+    fn is_self_or_ancestor(&self, page: &str, target: &str) -> bool {
+        let mut cur = Some(page);
+        for _ in 0..=self.pages.len() {
+            match cur {
+                Some(p) if p == target => return true,
+                Some(p) => cur = self.pages.get(p).and_then(|x| x.parent.as_deref()),
+                None => return false,
+            }
+        }
+        false
     }
 
     pub fn find_cell(&self, id: &str) -> Option<&Cell> {
@@ -261,14 +303,14 @@ fn widget(pos: [u32; 2], size: [u32; 2], name: &str, options: Value) -> Cell {
 impl Config {
     /// Configuration d'origine, identique à l'aperçu de l'écran d'accueil.
     pub fn default_config() -> Config {
-        let mut home = vec![
+        let home = vec![
             btn([0, 0], "player-skip-forward", "Lecture / pause", "Multimédia", Action::Media { key: "play_pause".into() }),
             btn([1, 0], "player-track-next", "Suivant", "Multimédia", Action::Media { key: "next".into() }),
             widget([2, 0], [2, 1], "now_playing", Value::Null),
             widget([4, 0], [1, 1], "clock", Value::Null),
             btn([0, 1], "microphone-off", "Micro", "Couper / réactiver", Action::MicMuteToggle),
             widget([1, 1], [2, 1], "volume", Value::Null),
-            Cell { kind: "folder".into(), page: "visio".into(), icon: "video".into(), label: "Visio".into(), sublabel: "Dossier".into(), ..btn([3, 1], "", "", "", Action::Lock) },
+            btn([3, 1], "video", "Visio", "Page de raccourcis", Action::OpenPage { page: "visio".into() }),
             btn([4, 1], "lock", "Verrouiller", "Session Windows", Action::Lock),
             btn([0, 2], "screenshot", "Capture", "Écran → Images", Action::Screenshot),
             btn([1, 2], "moon", "Mode sombre", "Basculer", Action::DarkModeToggle),
@@ -276,12 +318,6 @@ impl Config {
             btn([3, 2], "terminal-2", "Terminal", "Ctrl + Alt + T", Action::Keys { combo: "ctrl+alt+t".into() }),
             widget([4, 2], [1, 1], "pomodoro", Value::Null),
         ];
-        // Le dossier n'a pas d'action : on la retire.
-        for c in home.iter_mut() {
-            if c.kind == "folder" {
-                c.action = None;
-            }
-        }
         let visio = crate::presets::visio_cells();
         let mut pages = BTreeMap::new();
         pages.insert("home".to_string(), Page { name: "Accueil".into(), screens: 1, parent: None, cells: home });

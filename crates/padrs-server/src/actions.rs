@@ -20,6 +20,7 @@ fn exec(action: Action) -> Result<Option<String>> {
             let on = system::keep_awake_toggle();
             Ok(Some(if on { "Anti-veille activé".into() } else { "Anti-veille désactivé".into() }))
         }
+        Action::OpenPage { .. } => Ok(None), // la navigation se fait sur la tablette
         Action::Lock => system::lock().map(|_| None),
         Action::Screenshot => system::screenshot().map(|p| Some(format!("Capture enregistrée : {}", file_name(&p)))),
         Action::Keys { combo } => keys::send_combo(&combo).map(|_| None),

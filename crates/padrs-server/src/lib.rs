@@ -105,6 +105,10 @@ impl AppState {
                             if let Some(k) = a.get("kind") {
                                 o.insert("akind".into(), k.clone());
                             }
+                            // La page cible n'a rien de secret : la tablette navigue seule.
+                            if let Some(pg) = a.get("page") {
+                                o.insert("page".into(), pg.clone());
+                            }
                         }
                     }
                 }

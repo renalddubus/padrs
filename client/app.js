@@ -263,11 +263,7 @@
     var el = mk('div', 'cell');
     if (c.tone) { addCls(el, 'tone-' + c.tone); }
     var o = { el: el, cell: c };
-    if (c.type === 'folder') {
-      el.appendChild(icon(c.icon, 'big')); el.appendChild(icon('chevron-right', 'chev'));
-      el.appendChild(mk('div', 'txt', '<div class="lab">' + esc(c.label) + '</div><div class="sub">' + esc(c.sublabel || 'Dossier') + ' · ' + countKeys(c.page) + ' touches</div>'));
-      onTap(el, function () { go(c.page); });
-    } else if (c.type === 'button') {
+    if (c.type === 'button') {
       buildButton(o, c, id);
     } else {
       buildWidget(o, c, id);
@@ -312,6 +308,11 @@
     }
     paint(false);
     o.update = function (v) { var on = !!(v && v.on); paint(on); if (ak === 'keep_awake_toggle') { setAwake(on); } };
+    if (ak === 'open_page') {
+      el.appendChild(icon('chevron-right', 'chev'));
+      onTap(el, function () { go(c.page); });
+      return;
+    }
     onTap(el, function () { addCls(el, 'flash'); setTimeout(function () { rmCls(el, 'flash'); }, 150); send({ t: 'press', id: id }); });
   }
 

@@ -9,6 +9,7 @@ const ACTIONS = {
   volume_step: { label: 'Volume + / −', fields: [{ k: 'delta', t: 'number', def: 5, label: 'Variation en % (négatif pour baisser)' }] },
   volume_mute_toggle: { label: 'Couper / rétablir le son' },
   mic_mute_toggle: { label: 'Couper / rétablir le micro' },
+  open_page: { label: 'Ouvrir une page de la tablette', fields: [{ k: 'page', t: 'select', opts: () => openable().map((id) => [id, cfg.pages[id].name]), def: () => openable()[0] || '', label: 'Page' }] },
   open: { label: 'Ouvrir une appli, un fichier ou une URL', fields: [{ k: 'target', t: 'text', def: 'https://', label: 'Chemin ou adresse' }] },
   dark_mode_toggle: { label: 'Basculer le mode sombre' },
   keep_awake_toggle: { label: 'Empêcher la mise en veille' },
@@ -64,6 +65,9 @@ function refreshStatus(msg, cls) {
 const touch = () => refreshStatus();
 const cells = () => cfg.pages[page].cells;
 const size = (c) => c.size || [1, 1];
+// Pages qu'un bouton de la page courante peut ouvrir : ni elle-même, ni l'un de ses parents (le retour s'en charge).
+const openable = () => { const bad = new Set([page]); for (let a = cfg.pages[page]?.parent; a && !bad.has(a); a = cfg.pages[a]?.parent) bad.add(a); return Object.keys(cfg.pages).filter((id) => !bad.has(id)); };
+const openPage = (c) => (c.type === 'button' && c.action?.kind === 'open_page' ? c.action.page : null);
 const onScr = (c) => (c.screen || 0) === scr;
 const nScreensOf = (p) => Math.max(p.screens || 1, ...p.cells.map((c) => (c.screen || 0) + 1));
 const nScreens = () => nScreensOf(cfg.pages[page]);
@@ -82,7 +86,7 @@ Les dossiers qui menaient à cette page seront supprimés.`)) return;
   T.cells.push(...P.cells);
   T.screens = base + count;
   Object.entries(cfg.pages).forEach(([k, q]) => { if (q.parent === id) q.parent = target; });
-  Object.values(cfg.pages).forEach((q) => { q.cells = q.cells.filter((c) => !(c.type === 'folder' && c.page === id)); });
+  Object.values(cfg.pages).forEach((q) => { q.cells = q.cells.filter((c) => !openPage(c) === id); });
   delete cfg.pages[id];
   cfg.order = orderedIds();
   page = target; scr = base; sel = -1; touch(); renderAll();
@@ -96,7 +100,7 @@ function unfoldScreen() {
   const id = uniquePageId(name), moved = P.cells.filter(onScr), cur = scr, snap = structuredClone(cfg.pages);
   P.cells = P.cells.filter((c) => !onScr(c));
   moved.forEach((c) => delete c.screen);
-  moved.filter((c) => c.type === 'folder' && cfg.pages[c.page]).forEach((c) => { cfg.pages[c.page].parent = id; });
+  moved.filter((c) => cfg.pages[openPage(c)]).forEach((c) => { cfg.pages[openPage(c)].parent = id; });
   P.cells.forEach((c) => { if ((c.screen || 0) > cur) setScr(c, c.screen - 1); });
   P.screens = n - 1; if (P.screens <= 1) delete P.screens;
   cfg.pages[id] = { name, parent: page, cells: moved };
@@ -105,7 +109,7 @@ function unfoldScreen() {
   for (let k = 0; k < n - 1 && !placed; k++) {
     scr = (Math.min(cur, n - 2) + k) % (n - 1);
     const pos = firstFree();
-    if (pos) { cells().push(setScreen({ pos, type: 'folder', icon: 'tabler:folder', label: name, sublabel: 'Dossier', page: id })); placed = true; }
+    if (pos) { cells().push(setScreen({ pos, type: 'button', icon: 'tabler:folder', label: name, sublabel: '', action: { kind: 'open_page', page: id } })); placed = true; }
   }
   if (!placed) {
     cfg.pages = snap; scr = cur;
@@ -222,10 +226,10 @@ function renderGrid() {
     for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) occ.add(`${c.pos[0] + dx},${c.pos[1] + dy}`);
     const bad = !fits(c.pos[0], c.pos[1], w, h, i);
     const label = c.type === 'widget' ? (WIDGETS[c.widget]?.label || c.widget) : c.label;
-    const sub = c.type === 'folder' ? '→ ' + (cfg.pages[c.page]?.name || '?') : c.type === 'button' ? (c.sublabel || '') : '';
+    const sub = openPage(c) ? '→ ' + (cfg.pages[openPage(c)]?.name || '?') : c.type === 'button' ? (c.sublabel || '') : '';
     parts.push(`<div class="gcell ${i === sel ? 'sel' : ''} ${bad ? 'bad' : ''} ${c.tone === 'danger' ? 'danger' : ''}" draggable="true" data-i="${i}"
       style="grid-column:${c.pos[0] + 1} / span ${w};grid-row:${c.pos[1] + 1} / span ${h}">
-      ${iconHtml(c.icon)}<span class="kind">${c.type === 'button' ? 'Bouton' : c.type === 'folder' ? 'Dossier' : 'Widget'}</span>
+      ${iconHtml(c.icon)}<span class="kind">${c.type === 'button' ? 'Bouton' : 'Widget'}</span>
       ${c.tag ? `<div class="tg">${esc(c.tag)}</div>` : ''}<div class="lb">${esc(label)}</div><div class="sb">${esc(sub)}</div></div>`);
   });
   for (let y = 0; y < cfg.grid.rows; y++) for (let x = 0; x < cfg.grid.cols; x++) {
@@ -235,10 +239,10 @@ function renderGrid() {
 }
 
 function fieldHtml(f, value, attr) {
-  const v = value ?? f.def ?? '';
+  const v = value ?? (typeof f.def === 'function' ? f.def() : f.def) ?? '';
   const label = f.label ? `<span>${esc(f.label)}</span>` : '';
   const hint = f.hint ? `<div class="hint">${esc(f.hint)}</div>` : '';
-  if (f.t === 'select') return `<label>${label}<select ${attr}>${f.opts.map(([val, lab]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></label>`;
+  if (f.t === 'select') return `<label>${label}<select ${attr}>${(typeof f.opts === 'function' ? f.opts() : f.opts).map(([val, lab]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></label>`;
   if (f.t === 'textarea') return `<label>${label}<textarea ${attr}>${esc(v)}</textarea></label>${hint}`;
   return `<label>${label}<input type="${f.t}" ${attr} value="${esc(v)}"></label>${hint}`;
 }
@@ -248,7 +252,7 @@ function renderInspector() {
   const c = cells()[sel];
   if (!c) { el.innerHTML = '<h3>Case</h3><p class="hint">Sélectionnez une case de la grille pour la modifier.</p>'; return; }
   const [w, h] = size(c);
-  let html = `<h3>${c.type === 'button' ? 'Bouton' : c.type === 'folder' ? 'Dossier' : 'Widget'}</h3>`;
+  let html = `<h3>${c.type === 'button' ? 'Bouton' : 'Widget'}</h3>`;
   html += `<div class="row2"><label>Colonne<input type="number" min="1" data-f="x" value="${c.pos[0] + 1}"></label><label>Ligne<input type="number" min="1" data-f="y" value="${c.pos[1] + 1}"></label></div>
     <div class="row2"><label>Largeur<input type="number" min="1" data-f="w" value="${w}"></label><label>Hauteur<input type="number" min="1" data-f="h" value="${h}"></label></div>`;
   if (c.type !== 'widget') {
@@ -262,10 +266,8 @@ function renderInspector() {
     const kind = c.action?.kind || 'keys';
     html += `<h3>Action</h3><label>Ce bouton…<select data-f="akind">${Object.entries(ACTIONS).map(([k, a]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select></label>`;
     (ACTIONS[kind].fields || []).forEach((f) => { html += fieldHtml(f, c.action?.[f.k], `data-a="${f.k}" data-num="${f.t === 'number' ? 1 : 0}"`); });
+    if (kind === 'open_page') html += `<button class="small" data-act="goto-folder">Aller à cette page</button> <button class="small" data-act="fold-folder">Convertir en écran de cette page</button>`;
     if (['shutdown', 'restart'].includes(kind)) html += '<p class="hint">⚠ Aucune confirmation n’est demandée sur la tablette.</p>';
-  } else if (c.type === 'folder') {
-    html += `<h3>Page ouverte</h3><label>Dossier vers<select data-f="page">${Object.entries(cfg.pages).filter(([id]) => id !== page).map(([id, p]) => `<option value="${esc(id)}" ${id === c.page ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-      <button class="small" data-act="goto-folder">Ouvrir cette page</button> <button class="small" data-act="fold-folder">Convertir en écran de cette page</button>`;
   } else {
     const wd = WIDGETS[c.widget] || {};
     html += `<h3>Widget</h3><label>Type<select data-f="widget">${Object.entries(WIDGETS).map(([k, x]) => `<option value="${k}" ${k === c.widget ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`;
@@ -316,7 +318,7 @@ function addCell(c) {
 function newCellModal(x, y) {
   $('#modal-box').innerHTML = `<h2>Nouvelle case</h2>
     <div class="preset" data-new="button"><b>Bouton</b><span class="k">Lancer une action sur le PC</span></div>
-    <div class="preset" data-new="folder"><b>Dossier</b><span class="k">Ouvre une autre page de boutons</span></div>
+    <div class="preset" data-new="folder"><b>Bouton vers une nouvelle page</b><span class="k">Crée une page et le bouton qui l’ouvre</span></div>
     <div class="preset-group">Widget</div>
     ${Object.entries(WIDGETS).map(([k, w]) => `<div class="preset" data-new="widget:${k}">${esc(w.label)}<span class="k">${w.size[0]}×${w.size[1]}</span></div>`).join('')}
     <div class="preset-group">Raccourcis prêts à l’emploi</div>
@@ -333,11 +335,11 @@ function newCellModal(x, y) {
     if (kind === 'button') {
       addCell({ pos: [x, y], type: 'button', icon: 'tabler:bolt', label: 'Nouveau bouton', sublabel: '', action: { kind: 'keys', combo: 'ctrl+shift+m' } });
     } else if (kind === 'folder') {
-      const name = prompt('Nom du dossier ?', 'Nouveau dossier');
+      const name = prompt('Nom de la nouvelle page ?', 'Nouvelle page');
       if (!name) return;
       const id = uniquePageId(name);
       cfg.pages[id] = { name, parent: page, cells: [] };
-      addCell({ pos: [x, y], type: 'folder', icon: 'tabler:folder', label: name, sublabel: 'Dossier', page: id });
+      addCell({ pos: [x, y], type: 'button', icon: 'tabler:folder', label: name, sublabel: '', action: { kind: 'open_page', page: id } });
     } else {
       const w = kind.split(':')[1], [sw, sh] = WIDGETS[w].size;
       const [fw, fh] = fits(x, y, sw, sh) ? [sw, sh] : [1, 1];
@@ -390,7 +392,7 @@ document.addEventListener('click', async (e) => {
     const doomed = new Set([id]);
     for (let grew = true; grew;) { grew = false; for (const [k, p] of Object.entries(cfg.pages)) if (p.parent && doomed.has(p.parent) && !doomed.has(k)) { doomed.add(k); grew = true; } }
     doomed.forEach((k) => delete cfg.pages[k]);
-    Object.values(cfg.pages).forEach((p) => (p.cells = p.cells.filter((c) => !(c.type === 'folder' && doomed.has(c.page)))));
+    Object.values(cfg.pages).forEach((p) => (p.cells = p.cells.filter((c) => !doomed.has(openPage(c)))));
     if (doomed.has(page)) page = 'home', scr = 0;
     sel = -1; touch(); renderAll();
   } else if (t.dataset.scr !== undefined) {
@@ -400,7 +402,7 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'fold-page') {
     e.stopPropagation(); const id = t.dataset.page; foldPage(id, cfg.pages[id].parent && cfg.pages[cfg.pages[id].parent] ? cfg.pages[id].parent : 'home');
   } else if (act === 'fold-folder') {
-    foldPage(cells()[sel].page, page);
+    foldPage(openPage(cells()[sel]), page);
   } else if (act === 'unfold-screen') {
     unfoldScreen();
   } else if (act === 'scr-left' || act === 'scr-right') {
@@ -424,7 +426,7 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'del-cell') {
     cells().splice(sel, 1); sel = -1; touch(); renderAll();
   } else if (act === 'goto-folder') {
-    page = cells()[sel].page; scr = 0; sel = -1; renderAll();
+    page = openPage(cells()[sel]); scr = 0; sel = -1; renderAll();
   } else if (act === 'icon-clear') {
     cells()[sel].icon = ''; touch(); renderGrid(); renderInspector();
   } else if (t.dataset.icontab) {
@@ -475,7 +477,7 @@ document.addEventListener('input', async (e) => {
       else { const [w, h] = size(c); c.size = f === 'w' ? [n, h] : [w, n]; if (c.size[0] === 1 && c.size[1] === 1) delete c.size; }
     } else if (f === 'akind') {
       const a = { kind: v };
-      (ACTIONS[v].fields || []).forEach((fl) => (a[fl.k] = fl.def));
+      (ACTIONS[v].fields || []).forEach((fl) => (a[fl.k] = typeof fl.def === 'function' ? fl.def() : fl.def));
       c.action = a; renderInspector();
     } else if (f === 'widget') {
       c.widget = v; c.options = undefined; delete c.options; renderInspector();
@@ -483,7 +485,7 @@ document.addEventListener('input', async (e) => {
     else if (f === 'label' || f === 'sublabel' || f === 'tag' || f === 'tone') c[f] = v;
     touch(); renderGrid(); if (c.type !== 'widget') renderPages();
   } else if (t.dataset.a && c) {
-    c.action[t.dataset.a] = t.dataset.num === '1' ? Number(t.value) || 0 : t.value; touch();
+    c.action[t.dataset.a] = t.dataset.num === '1' ? Number(t.value) || 0 : t.value; touch(); renderGrid();
   } else if (t.dataset.o && c) {
     (c.options ||= {})[t.dataset.o] = Number(t.value) || 0; touch();
   } else if (t.dataset.zones !== undefined && c) {
