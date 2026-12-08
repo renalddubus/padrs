@@ -43,7 +43,7 @@ const WIDGETS = {
 const TONES = [['', 'Aucune'], ['teams', 'Teams'], ['zoom', 'Zoom'], ['slack', 'Slack'], ['meet', 'Meet'], ['danger', 'Danger (rouge)']];
 
 let cfg, saved = '', icons = [], presets = [], images = [], info = {};
-let page = 'home', sel = -1, iconTab = 'tabler', iconQuery = '';
+let page = 'home', scr = 0, sel = -1, iconTab = 'tabler', iconQuery = '';
 
 const api = async (path, opts) => {
   const r = await fetch(path, opts);
@@ -64,11 +64,14 @@ function refreshStatus(msg, cls) {
 const touch = () => refreshStatus();
 const cells = () => cfg.pages[page].cells;
 const size = (c) => c.size || [1, 1];
+const onScr = (c) => (c.screen || 0) === scr;
+const nScreens = () => Math.max(cfg.pages[page].screens || 1, ...cells().map((c) => (c.screen || 0) + 1));
+function setScreen(c) { if (scr) c.screen = scr; else delete c.screen; return c; }
 
 function fits(x, y, w, h, ignore) {
   if (x < 0 || y < 0 || x + w > cfg.grid.cols || y + h > cfg.grid.rows) return false;
   return !cells().some((c, i) => {
-    if (i === ignore) return false;
+    if (i === ignore || !onScr(c)) return false;
     const [cw, ch] = size(c);
     return x < c.pos[0] + cw && c.pos[0] < x + w && y < c.pos[1] + ch && c.pos[1] < y + h;
   });
@@ -143,12 +146,17 @@ function renderSettings() {
 
 function renderGrid() {
   $('#page-title').textContent = cfg.pages[page].name;
+  const n = nScreens(); if (scr >= n) scr = n - 1;
+  $('#screens').innerHTML = Array.from({ length: n }, (_, k) => `<button class="scr-tab ${k === scr ? 'on' : ''}" data-scr="${k}">Écran ${k + 1}</button>`).join('')
+    + '<button class="scr-tab" data-act="add-screen" title="Ajouter un écran (à balayer sur la tablette)">＋ Écran</button>'
+    + (n > 1 ? '<button class="scr-tab" data-act="del-screen" title="Supprimer cet écran et ses cases">Supprimer cet écran</button>' : '');
   const g = $('#grid');
   g.style.gridTemplateColumns = `repeat(${cfg.grid.cols}, 1fr)`;
   g.style.gridTemplateRows = `repeat(${cfg.grid.rows}, minmax(110px, auto))`;
   const occ = new Set();
   const parts = [];
   cells().forEach((c, i) => {
+    if (!onScr(c)) return;
     const [w, h] = size(c);
     for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) occ.add(`${c.pos[0] + dx},${c.pos[1] + dy}`);
     const bad = !fits(c.pos[0], c.pos[1], w, h, i);
@@ -239,7 +247,7 @@ function iconSection(c) {
 function select(i) { sel = i; renderGrid(); renderInspector(); }
 
 function addCell(c) {
-  cells().push(c);
+  cells().push(setScreen(c));
   select(cells().length - 1);
   touch(); renderPages();
 }
@@ -295,7 +303,7 @@ function presetsModal() {
     const add = (p) => {
       const pos = firstFree();
       if (!pos) { alert('La page est pleine : agrandissez la grille ou supprimez une case.'); return false; }
-      cells().push({ ...structuredClone(p.cell), pos });
+      cells().push(setScreen({ ...structuredClone(p.cell), pos }));
       return true;
     };
     if (t.dataset.all) { for (const p of groups[t.dataset.all]) if (!add(p)) break; }
@@ -322,10 +330,22 @@ document.addEventListener('click', async (e) => {
     for (let grew = true; grew;) { grew = false; for (const [k, p] of Object.entries(cfg.pages)) if (p.parent && doomed.has(p.parent) && !doomed.has(k)) { doomed.add(k); grew = true; } }
     doomed.forEach((k) => delete cfg.pages[k]);
     Object.values(cfg.pages).forEach((p) => (p.cells = p.cells.filter((c) => !(c.type === 'folder' && doomed.has(c.page)))));
-    if (doomed.has(page)) page = 'home';
+    if (doomed.has(page)) page = 'home', scr = 0;
     sel = -1; touch(); renderAll();
+  } else if (t.dataset.scr !== undefined) {
+    scr = +t.dataset.scr; sel = -1; renderGrid(); renderInspector();
+  } else if (act === 'add-screen') {
+    const p = cfg.pages[page]; p.screens = nScreens() + 1; scr = p.screens - 1; sel = -1; touch(); renderGrid(); renderInspector();
+  } else if (act === 'del-screen') {
+    const n = cells().filter(onScr).length;
+    if (n && !confirm(`Supprimer cet écran et ses ${n} case(s) ?`)) return;
+    const p = cfg.pages[page], total = nScreens();
+    p.cells = p.cells.filter((c) => !onScr(c));
+    p.cells.forEach((c) => { if ((c.screen || 0) > scr) { c.screen--; if (!c.screen) delete c.screen; } });
+    p.screens = total - 1; if (p.screens <= 1) delete p.screens;
+    sel = -1; touch(); renderGrid(); renderInspector(); renderPages();
   } else if (t.classList.contains('page-item')) {
-    page = t.dataset.page; sel = -1; renderAll();
+    page = t.dataset.page; scr = 0; sel = -1; renderAll();
   } else if (t.classList.contains('slot')) {
     newCellModal(+t.dataset.x, +t.dataset.y);
   } else if (t.classList.contains('gcell')) {
@@ -333,7 +353,7 @@ document.addEventListener('click', async (e) => {
   } else if (act === 'del-cell') {
     cells().splice(sel, 1); sel = -1; touch(); renderAll();
   } else if (act === 'goto-folder') {
-    page = cells()[sel].page; sel = -1; renderAll();
+    page = cells()[sel].page; scr = 0; sel = -1; renderAll();
   } else if (act === 'icon-clear') {
     cells()[sel].icon = ''; touch(); renderGrid(); renderInspector();
   } else if (t.dataset.icontab) {
@@ -348,7 +368,7 @@ $('#btn-add-page').onclick = () => {
   if (!name) return;
   const id = uniquePageId(name);
   cfg.pages[id] = { name, parent: page, cells: [] };
-  page = id; sel = -1; touch(); renderAll();
+  page = id; scr = 0; sel = -1; touch(); renderAll();
 };
 $('#btn-presets').onclick = presetsModal;
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });

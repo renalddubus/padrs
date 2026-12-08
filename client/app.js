@@ -181,37 +181,79 @@
     $('back-label').textContent = parent ? parent.name : 'Accueil';
     $('crumb').textContent = hasParent ? (parent ? parent.name + ' / ' : '') + page.name : '';
     var grid = $('grid'); grid.innerHTML = ''; cells = {};
-    var occ = {}, i, c, x, y;
+    var n = Math.max(1, page.screens || 1), i, c, scrs = [];
+    for (i = 0; i < page.cells.length; i++) { n = Math.max(n, (page.cells[i].screen || 0) + 1); }
+    if (screenPage !== current) { screenPage = current; screenIdx = 0; }
+    screenCount = n; if (screenIdx > n - 1) { screenIdx = n - 1; }
+    var track = mk('div', ''); track.id = 'track'; grid.appendChild(track);
+    for (i = 0; i < n; i++) { var sc = mk('div', 'scr'); track.appendChild(sc); scrs.push(sc); }
     for (i = 0; i < page.cells.length; i++) {
       c = page.cells[i]; var sz = c.size || [1, 1];
-      for (x = 0; x < sz[0]; x++) { for (y = 0; y < sz[1]; y++) { occ[(c.pos[0] + x) + ',' + (c.pos[1] + y)] = 1; } }
       var id = current + ':' + i, built = buildCell(c, id);
       built.el.setAttribute('data-x', c.pos[0]); built.el.setAttribute('data-y', c.pos[1]);
       built.el.setAttribute('data-w', sz[0]); built.el.setAttribute('data-h', sz[1]);
-      cells[id] = built; grid.appendChild(built.el);
+      cells[id] = built; scrs[c.screen || 0].appendChild(built.el);
       if (state[id] !== undefined && built.update) { built.update(state[id]); }
     }
-    for (x = 0; x < config.grid.cols; x++) {
-      for (y = 0; y < config.grid.rows; y++) {
-        if (!occ[x + ',' + y]) {
-          var e = mk('div', 'cell empty', 'Case libre');
-          e.setAttribute('data-x', x); e.setAttribute('data-y', y); e.setAttribute('data-w', 1); e.setAttribute('data-h', 1);
-          grid.appendChild(e);
-        }
-      }
-    }
+    var dots = $('dots'); dots.innerHTML = '';
+    if (n > 1) { for (i = 0; i < n; i++) { dots.appendChild(mk('i')); } }
     layout(); tick();
+  }
+  var screenIdx = 0, screenCount = 1, screenPage = null;
+  var hideTimer = null;
+  function showScreen(drag) {
+    var W = $('grid').clientWidth, scrs = $('grid').querySelectorAll('.scr'), dots = $('dots').children, i;
+    clearTimeout(hideTimer);
+    for (i = 0; i < scrs.length; i++) {
+      var st = scrs[i].style, x = (i - screenIdx) * W + (drag || 0), tr = 'translate3d(' + x + 'px,0,0)';
+      st.display = Math.abs(i - screenIdx) <= 1 ? 'block' : 'none';
+      st.webkitTransition = st.transition = drag === undefined ? '-webkit-transform 0.25s ease-out, transform 0.25s ease-out' : 'none';
+      st.webkitTransform = st.transform = tr;
+    }
+    // Au repos, seul l'écran courant reste affiché : plus aucune superposition possible.
+    if (drag === undefined) { hideTimer = setTimeout(function () { for (var j = 0; j < scrs.length; j++) { scrs[j].style.display = j === screenIdx ? 'block' : 'none'; } }, 320); }
+    for (i = 0; i < dots.length; i++) { dots[i].className = i === screenIdx ? 'on' : ''; }
   }
   function layout() {
     if (!config) { return; }
     var grid = $('grid'), gap = 16, W = grid.clientWidth, H = grid.clientHeight, cols = config.grid.cols, rows = config.grid.rows;
-    var cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows, kids = grid.children;
-    for (var i = 0; i < kids.length; i++) {
-      var k = kids[i], x = +k.getAttribute('data-x'), y = +k.getAttribute('data-y'), w = +k.getAttribute('data-w'), h = +k.getAttribute('data-h');
-      k.style.left = Math.round(x * (cw + gap)) + 'px'; k.style.top = Math.round(y * (ch + gap)) + 'px';
-      k.style.width = Math.round(w * cw + (w - 1) * gap) + 'px'; k.style.height = Math.round(h * ch + (h - 1) * gap) + 'px';
+    var cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows, scrs = grid.querySelectorAll('.scr'), j, i;
+    for (j = 0; j < scrs.length; j++) {
+      scrs[j].style.width = W + 'px'; scrs[j].style.height = H + 'px';
+      var kids = scrs[j].children;
+      for (i = 0; i < kids.length; i++) {
+        var k = kids[i], x = +k.getAttribute('data-x'), y = +k.getAttribute('data-y'), w = +k.getAttribute('data-w'), h = +k.getAttribute('data-h');
+        k.style.left = Math.round(x * (cw + gap)) + 'px'; k.style.top = Math.round(y * (ch + gap)) + 'px';
+        k.style.width = Math.round(w * cw + (w - 1) * gap) + 'px'; k.style.height = Math.round(h * ch + (h - 1) * gap) + 'px';
+      }
     }
+    showScreen();
   }
+  /* Balayage horizontal entre écrans (ignoré sur les curseurs). */
+  (function () {
+    var sx = 0, sy = 0, on = false, horiz = null, dx = 0;
+    function inSlider(el) { while (el && el.nodeType === 1) { if (el.className && String(el.className).indexOf('slider') >= 0) { return true; } el = el.parentNode; } return false; }
+    var g = $('grid');
+    g.addEventListener('touchstart', function (ev) { var t = ev.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; horiz = null; on = screenCount > 1 && !inSlider(ev.target); }, false);
+    g.addEventListener('touchmove', function (ev) {
+      if (!on) { return; }
+      var t = ev.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+      if (horiz === null && (Math.abs(mx) > 10 || Math.abs(my) > 10)) { horiz = Math.abs(mx) > Math.abs(my); }
+      if (horiz) {
+        dx = mx;
+        if ((screenIdx === 0 && dx > 0) || (screenIdx === screenCount - 1 && dx < 0)) { dx = dx / 3; }
+        showScreen(dx);
+      }
+    }, false);
+    function end() {
+      if (!on) { return; } on = false;
+      if (horiz) {
+        if (dx < -60 && screenIdx < screenCount - 1) { screenIdx++; } else if (dx > 60 && screenIdx > 0) { screenIdx--; }
+        showScreen();
+      }
+    }
+    g.addEventListener('touchend', end, false); g.addEventListener('touchcancel', end, false);
+  })();
   window.addEventListener('resize', layout, false);
   window.addEventListener('orientationchange', function () { setTimeout(layout, 300); }, false);
 

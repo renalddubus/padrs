@@ -33,12 +33,16 @@ body.theme-papier {
 .ic { display: block; background-color: currentColor; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
 
 /* Grille */
-#grid { position: absolute; left: 24px; right: 24px; top: 88px; bottom: 24px; }
+#grid { position: absolute; left: 24px; right: 24px; top: 88px; bottom: 24px; overflow: hidden; }
+#track, .scr { position: absolute; left: 0; top: 0; }
+#track { width: 100%; height: 100%; }
+#dots { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; height: 10px; font-size: 0; }
+#dots i { display: inline-block; width: 8px; height: 8px; margin: 0 5px; border-radius: 50%; background: var(--track); }
+#dots i.on { background: var(--accent); }
 .cell {
   position: absolute; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px;
   overflow: hidden; -webkit-transition: -webkit-transform 0.08s, background-color 0.2s; transition: transform 0.08s, background-color 0.2s;
 }
-.cell.empty { background: transparent; border: 1px dashed var(--border); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; color: var(--muted); font-size: 14px; opacity: 0.8; }
 .cell .ic.big { width: 26px; height: 26px; position: absolute; left: 21px; top: 22px; }
 .cell .chev { position: absolute; right: 20px; top: 22px; width: 14px; height: 14px; color: var(--muted); }
 .cell .txt { position: absolute; left: 21px; right: 14px; bottom: 20px; }

@@ -66,3 +66,7 @@ textarea { min-height: 70px; resize: vertical; font-family: Consolas, monospace;
 .preset-group { margin: 14px 0 6px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
 .preset { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
 .preset:hover { background: var(--card); } .preset .ic { width: 20px; height: 20px; } .preset .k { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+.screens { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.scr-tab { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.scr-tab.on { border-color: var(--accent); color: var(--accent); }

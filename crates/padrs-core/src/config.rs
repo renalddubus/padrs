@@ -79,8 +79,15 @@ pub enum Action {
     FocusSettings,
 }
 
+fn is_zero(n: &u32) -> bool { *n == 0 }
+fn is_one(n: &u32) -> bool { *n == 1 }
+fn one() -> u32 { 1 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Cell {
+    /// Écran de la page (0 = premier), atteint en balayant.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub screen: u32,
     pub pos: [u32; 2],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<[u32; 2]>,
@@ -112,6 +119,9 @@ pub struct Cell {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Page {
     pub name: String,
+    /// Nombre d'écrans (1 par défaut).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub screens: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default)]
@@ -180,6 +190,9 @@ impl Config {
                 }
             }
             for (i, c) in page.cells.iter().enumerate() {
+                if c.screen >= page.screens.max(1) {
+                    errs.push(format!("page « {pid} », case {i} : écran inexistant"));
+                }
                 let [x, y] = c.pos;
                 let [w, h] = c.size.unwrap_or([1, 1]);
                 if x + w > self.grid.cols || y + h > self.grid.rows || w == 0 || h == 0 {
@@ -208,6 +221,7 @@ impl Config {
 
 fn btn(pos: [u32; 2], icon: &str, label: &str, sub: &str, action: Action) -> Cell {
     Cell {
+        screen: 0,
         pos,
         size: None,
         kind: "button".into(),
@@ -225,6 +239,7 @@ fn btn(pos: [u32; 2], icon: &str, label: &str, sub: &str, action: Action) -> Cel
 
 fn widget(pos: [u32; 2], size: [u32; 2], name: &str, options: Value) -> Cell {
     Cell {
+        screen: 0,
         pos,
         size: if size == [1, 1] { None } else { Some(size) },
         kind: "widget".into(),
@@ -266,8 +281,8 @@ impl Config {
         }
         let visio = crate::presets::visio_cells();
         let mut pages = BTreeMap::new();
-        pages.insert("home".to_string(), Page { name: "Accueil".into(), parent: None, cells: home });
-        pages.insert("visio".to_string(), Page { name: "Visio".into(), parent: Some("home".into()), cells: visio });
+        pages.insert("home".to_string(), Page { name: "Accueil".into(), screens: 1, parent: None, cells: home });
+        pages.insert("visio".to_string(), Page { name: "Visio".into(), screens: 1, parent: Some("home".into()), cells: visio });
         Config {
             theme: "points".into(),
             grid: Grid { cols: 5, rows: 3 },

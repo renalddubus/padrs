@@ -46,6 +46,7 @@ pub fn combo_label(combo: &str) -> String {
 
 pub fn preset_cell(p: &Preset, pos: [u32; 2]) -> Cell {
     Cell {
+        screen: 0,
         pos,
         size: None,
         kind: "button".into(),
