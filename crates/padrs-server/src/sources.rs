@@ -31,6 +31,8 @@ struct WeatherCache {
 struct BatteryCache {
     at: Option<Instant>,
     value: Value,
+    /// Une lecture est déjà en cours (PowerShell : plus de 10 s).
+    busy: bool,
 }
 
 #[derive(Default)]
@@ -229,13 +231,22 @@ fn now_playing(st: &Arc<AppState>) -> Option<Value> {
     Some(value)
 }
 
+/// Valeur en cache, rendue tout de suite : la lecture (PowerShell, très lente)
+/// se fait dans un thread à part et ne retarde jamais les autres cases.
 fn battery_state(st: &Arc<AppState>) -> Option<Value> {
     let mut c = lock(&st.src.battery);
-    if c.at.map(|t| t.elapsed() > Duration::from_secs(90)).unwrap_or(true) {
-        c.value = serde_json::to_value(battery::read()).unwrap_or(Value::Null);
-        c.at = Some(Instant::now());
+    if !c.busy && c.at.map(|t| t.elapsed() > Duration::from_secs(90)).unwrap_or(true) {
+        c.busy = true;
+        let s = Arc::clone(st);
+        std::thread::spawn(move || {
+            let v = serde_json::to_value(battery::read()).unwrap_or(Value::Null);
+            let mut c = lock(&s.src.battery);
+            c.value = v;
+            c.at = Some(Instant::now());
+            c.busy = false;
+        });
     }
-    Some(c.value.clone())
+    Some(if c.value.is_null() { json!([]) } else { c.value.clone() })
 }
 
 fn world_clock(options: &Value) -> Value {
