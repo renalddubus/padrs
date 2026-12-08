@@ -13,6 +13,54 @@ body.theme-papier {
   --bg: #f2efe8; --card: #ffffff; --border: rgba(0,0,0,0.09); --text: #23211c; --muted: #7b776d; --accent: #d9731a;
   --accent-bg: #fbe8d2; --danger: #c0353d; --danger-bg: #fbe4e4; --danger-border: #e3a0a4; --track: #d9d5ca; --dots: transparent;
 }
+/* Thèmes sombres thématiques */
+body.theme-rdr2 {
+  --bg: #17100a; --card: #281b11; --border: rgba(222,184,124,0.20); --text: #efdfba; --muted: #a08863; --accent: #d2402f;
+  --accent-bg: #3b1712; --danger: #ff9b7a; --danger-bg: #2f1510; --danger-border: #7d3326; --track: #4a3825; --dots: rgba(222,184,124,0.07);
+  font-family: Rockwell, "Rockwell Nova", Georgia, "Times New Roman", serif;
+  background-image: radial-gradient(ellipse at center, rgba(120,80,40,0.22) 0, rgba(0,0,0,0) 75%);
+}
+body.theme-rdr2 .pill, body.theme-rdr2 .bar > i, body.theme-rdr2 .toast { background: #e8d6a8; color: #2a1b0f; }
+body.theme-rdr2 .pill, body.theme-rdr2 .eyebrow, body.theme-rdr2 .cell .tag { text-transform: uppercase; letter-spacing: 1.2px; }
+body.theme-rdr2 .np-cover { background: #1f150d; }
+body.theme-rdr2 .cnt-btns .m { background: rgba(222,184,124,0.12); }
+body.theme-rdr2 .cnt-btns .p { color: #fff3d8; }
+body.theme-rdr2 .cell { border-radius: 8px; }
+body.theme-rdr2 .w-pomodoro.run .pill, body.theme-rdr2 .w-timer.run .pill, body.theme-rdr2 .w-stopwatch.run .pill, body.theme-rdr2 .w-reflex.run .pill { background: var(--accent); color: #fff3d8; }
+
+body.theme-gta6 {
+  --bg: #1a0b38; --card: #2c1450; --border: rgba(255,130,210,0.25); --text: #fff4fb; --muted: #c9a1e0; --accent: #ff4fa8;
+  --accent-bg: #4d1452; --danger: #ffb0a0; --danger-bg: #3a1030; --danger-border: #a03a66; --track: #4a2878; --dots: transparent;
+  background-image: -webkit-linear-gradient(top, #1a0b38 0%, #3d1067 55%, #8a1d7a 85%, #ff6a5c 120%);
+  background-image: linear-gradient(to bottom, #1a0b38 0%, #3d1067 55%, #8a1d7a 85%, #ff6a5c 120%);
+}
+body.theme-gta6 .pill, body.theme-gta6 .bar > i { background: #ff4fa8; background-image: -webkit-linear-gradient(left, #ff4fa8, #ff9a4a); background-image: linear-gradient(to right, #ff4fa8, #ff9a4a); color: #fff; }
+body.theme-gta6 .toast { background: #ff4fa8; color: #fff; }
+body.theme-gta6 .np-cover { background: #3a1a64; }
+body.theme-gta6 .cnt-btns .m { background: rgba(255,255,255,0.12); }
+body.theme-gta6 .cnt-btns .p { color: #fff; }
+body.theme-gta6 .cell { border-radius: 24px; }
+body.theme-gta6 .cell.on { border-color: #2ee6d6; }
+body.theme-gta6 .cell.on .ic.big, body.theme-gta6 .cell.on .sub { color: #2ee6d6; }
+body.theme-gta6 #dots i.on { background: #2ee6d6; }
+
+body.theme-alafrench {
+  --bg: #030703; --card: #051106; --border: #0d4a05; --text: #8cff7a; --muted: #3f9a2c; --accent: #2cec17;
+  --accent-bg: #0a2a07; --danger: #ff6b6b; --danger-bg: #1a0808; --danger-border: #6e2323; --track: #0d3a08; --dots: transparent;
+  font-family: "JetBrains Mono", Menlo, "Courier New", monospace;
+  background-image: -webkit-repeating-linear-gradient(top, rgba(44,236,23,0.035) 0, rgba(44,236,23,0.035) 1px, transparent 1px, transparent 3px);
+  background-image: repeating-linear-gradient(to bottom, rgba(44,236,23,0.035) 0, rgba(44,236,23,0.035) 1px, transparent 1px, transparent 3px);
+}
+body.theme-alafrench .pill, body.theme-alafrench .bar > i, body.theme-alafrench .toast { background: #2cec17; color: #021402; }
+body.theme-alafrench .np-cover { background: #061a07; }
+body.theme-alafrench .cnt-btns .m { background: rgba(44,236,23,0.10); }
+body.theme-alafrench .cnt-btns .p { color: #021402; }
+body.theme-alafrench .cell { border-radius: 0; border-color: #0d4a05; background-image: -webkit-repeating-linear-gradient(-45deg, rgba(44,236,23,0.05) 0, rgba(44,236,23,0.05) 2px, transparent 2px, transparent 8px); background-image: repeating-linear-gradient(-45deg, rgba(44,236,23,0.05) 0, rgba(44,236,23,0.05) 2px, transparent 2px, transparent 8px); }
+body.theme-alafrench .cell.on { border-color: #2cec17; }
+body.theme-alafrench .eyebrow, body.theme-alafrench .cell .tag { letter-spacing: 2px; text-transform: uppercase; }
+body.theme-alafrench #header h2, body.theme-alafrench .big-num { color: #2cec17; text-shadow: 0 0 8px rgba(44,236,23,0.5); }
+body.theme-alafrench #dots i.on { background: #96ff8b; }
+
 #app { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .hidden { display: none !important; }
