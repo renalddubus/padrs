@@ -556,17 +556,17 @@
       };
     };
   }
-  function go(n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); }
-  function ko(n) { return n >= 1024 ? go(n / 1024) + ' Mo/s' : Math.round(n) + ' Ko/s'; }
+  function fmtGo(n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); }
+  function ko(n) { return n >= 1024 ? fmtGo(n / 1024) + ' Mo/s' : Math.round(n) + ' Ko/s'; }
   WIDGETS.cpu = gaugeCard('Processeur', function (v) { return { pct: v.cpu, sub: 'Charge globale' }; });
-  WIDGETS.ram = gaugeCard('Mémoire', function (v) { return { pct: v.mem, sub: go(v.mem_used) + ' / ' + go(v.mem_total) + ' Go' }; });
+  WIDGETS.ram = gaugeCard('Mémoire', function (v) { return { pct: v.mem, sub: fmtGo(v.mem_used) + ' / ' + fmtGo(v.mem_total) + ' Go' }; });
   WIDGETS.disk = function (o, el) {
     el.innerHTML = '<div class="eyebrow">Disques</div><div class="rows dk"></div>';
     var rows = el.children[1];
     o.update = function (v) {
       var d = v && v.disks, h = '', i;
       for (i = 0; d && i < d.length; i++) {
-        h += '<div class="meter"><div class="m-l">' + esc(d[i].name) + ' · ' + Math.round(d[i].pct) + ' % · ' + go(d[i].free) + ' Go libres</div><div class="bar"><i style="width:' + Math.round(d[i].pct) + '%"></i></div></div>';
+        h += '<div class="meter"><div class="m-l">' + esc(d[i].name) + ' · ' + Math.round(d[i].pct) + ' % · ' + fmtGo(d[i].free) + ' Go libres</div><div class="bar"><i style="width:' + Math.round(d[i].pct) + '%"></i></div></div>';
       }
       rows.innerHTML = h;
     };
