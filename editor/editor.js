@@ -65,7 +65,40 @@ const touch = () => refreshStatus();
 const cells = () => cfg.pages[page].cells;
 const size = (c) => c.size || [1, 1];
 const onScr = (c) => (c.screen || 0) === scr;
-const nScreens = () => Math.max(cfg.pages[page].screens || 1, ...cells().map((c) => (c.screen || 0) + 1));
+const nScreensOf = (p) => Math.max(p.screens || 1, ...p.cells.map((c) => (c.screen || 0) + 1));
+const nScreens = () => nScreensOf(cfg.pages[page]);
+const orderedIds = () => [...(cfg.order || []).filter((id) => cfg.pages[id]), ...Object.keys(cfg.pages).filter((id) => !(cfg.order || []).includes(id))];
+const setScr = (c, k) => { if (k) c.screen = k; else delete c.screen; };
+
+// Convertit la page `id` en écrans supplémentaires de la page `target`.
+function foldPage(id, target) {
+  const P = cfg.pages[id], T = cfg.pages[target];
+  if (!P || !T || id === target || id === 'home') return alert('Conversion impossible.');
+  for (let a = target; a; a = cfg.pages[a]?.parent) if (a === id) return alert('Une page ne peut pas devenir un écran de l’un de ses propres sous-dossiers.');
+  const base = nScreensOf(T), count = nScreensOf(P);
+  if (!confirm(`Convertir « ${P.name} » en ${count > 1 ? count + ' écrans' : 'écran'} de « ${T.name} » ?
+Les dossiers qui menaient à cette page seront supprimés.`)) return;
+  P.cells.forEach((c) => setScr(c, (c.screen || 0) + base));
+  T.cells.push(...P.cells);
+  T.screens = base + count;
+  Object.entries(cfg.pages).forEach(([k, q]) => { if (q.parent === id) q.parent = target; });
+  Object.values(cfg.pages).forEach((q) => { q.cells = q.cells.filter((c) => !(c.type === 'folder' && c.page === id)); });
+  delete cfg.pages[id];
+  cfg.order = orderedIds();
+  page = target; scr = base; sel = -1; touch(); renderAll();
+}
+function movePage(id, d) {
+  const ord = orderedIds(), sib = ord.filter((k) => (cfg.pages[k].parent || null) === (cfg.pages[id].parent || null));
+  const j = sib.indexOf(id) + d; if (j < 0 || j >= sib.length) return;
+  const a = ord.indexOf(id), b = ord.indexOf(sib[j]);
+  [ord[a], ord[b]] = [ord[b], ord[a]];
+  cfg.order = ord; touch(); renderPages();
+}
+function moveScreen(d) {
+  const j = scr + d; if (j < 0 || j >= nScreens()) return;
+  cells().forEach((c) => { const s = c.screen || 0; if (s === scr) setScr(c, j); else if (s === j) setScr(c, scr); });
+  scr = j; sel = -1; touch(); renderGrid(); renderInspector();
+}
 function setScreen(c) { if (scr) c.screen = scr; else delete c.screen; return c; }
 
 function fits(x, y, w, h, ignore) {
@@ -112,7 +145,7 @@ function iconHtml(spec, cls = '') {
 function renderAll() { renderPages(); renderSettings(); renderGrid(); renderInspector(); refreshStatus(); }
 
 function renderPages() {
-  const ids = Object.keys(cfg.pages);
+  const ids = orderedIds();
   const out = [];
   const walk = (parent, depth) => {
     ids.filter((id) => (cfg.pages[id].parent || null) === parent)
@@ -120,7 +153,7 @@ function renderPages() {
         out.push(`<div class="page-item ${id === page ? 'on' : ''}" data-page="${esc(id)}" style="margin-left:${depth * 14}px">
           <span class="nm">${esc(cfg.pages[id].name)}</span><span class="n">${cfg.pages[id].cells.length}</span>
           <button class="small" data-act="rename" data-page="${esc(id)}" title="Renommer">✎</button>
-          ${id === 'home' ? '' : `<button class="small danger" data-act="del-page" data-page="${esc(id)}" title="Supprimer">✕</button>`}</div>`);
+          ${id === 'home' ? '' : `<button class="small" data-act="page-up" data-page="${esc(id)}" title="Monter">▲</button><button class="small" data-act="page-down" data-page="${esc(id)}" title="Descendre">▼</button><button class="small" data-act="fold-page" data-page="${esc(id)}" title="Convertir en écran de la page parente">▦</button><button class="small danger" data-act="del-page" data-page="${esc(id)}" title="Supprimer">✕</button>`}</div>`);
         walk(id, depth + 1);
       });
   };
@@ -149,6 +182,7 @@ function renderGrid() {
   const n = nScreens(); if (scr >= n) scr = n - 1;
   $('#screens').innerHTML = Array.from({ length: n }, (_, k) => `<button class="scr-tab ${k === scr ? 'on' : ''}" data-scr="${k}">Écran ${k + 1}</button>`).join('')
     + '<button class="scr-tab" data-act="add-screen" title="Ajouter un écran (à balayer sur la tablette)">＋ Écran</button>'
+    + (n > 1 ? '<button class="scr-tab" data-act="scr-left" title="Déplacer cet écran vers la gauche">◀</button><button class="scr-tab" data-act="scr-right" title="Déplacer cet écran vers la droite">▶</button>' : '')
     + (n > 1 ? '<button class="scr-tab" data-act="del-screen" title="Supprimer cet écran et ses cases">Supprimer cet écran</button>' : '');
   const g = $('#grid');
   g.style.gridTemplateColumns = `repeat(${cfg.grid.cols}, 1fr)`;
@@ -204,7 +238,7 @@ function renderInspector() {
     if (['shutdown', 'restart'].includes(kind)) html += '<p class="hint">⚠ Aucune confirmation n’est demandée sur la tablette.</p>';
   } else if (c.type === 'folder') {
     html += `<h3>Page ouverte</h3><label>Dossier vers<select data-f="page">${Object.entries(cfg.pages).filter(([id]) => id !== page).map(([id, p]) => `<option value="${esc(id)}" ${id === c.page ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-      <button class="small" data-act="goto-folder">Ouvrir cette page</button>`;
+      <button class="small" data-act="goto-folder">Ouvrir cette page</button> <button class="small" data-act="fold-folder">Convertir en écran de cette page</button>`;
   } else {
     const wd = WIDGETS[c.widget] || {};
     html += `<h3>Widget</h3><label>Type<select data-f="widget">${Object.entries(WIDGETS).map(([k, x]) => `<option value="${k}" ${k === c.widget ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`;
@@ -334,6 +368,14 @@ document.addEventListener('click', async (e) => {
     sel = -1; touch(); renderAll();
   } else if (t.dataset.scr !== undefined) {
     scr = +t.dataset.scr; sel = -1; renderGrid(); renderInspector();
+  } else if (act === 'page-up' || act === 'page-down') {
+    e.stopPropagation(); movePage(t.dataset.page, act === 'page-up' ? -1 : 1);
+  } else if (act === 'fold-page') {
+    e.stopPropagation(); const id = t.dataset.page; foldPage(id, cfg.pages[id].parent && cfg.pages[cfg.pages[id].parent] ? cfg.pages[id].parent : 'home');
+  } else if (act === 'fold-folder') {
+    foldPage(cells()[sel].page, page);
+  } else if (act === 'scr-left' || act === 'scr-right') {
+    moveScreen(act === 'scr-left' ? -1 : 1);
   } else if (act === 'add-screen') {
     const p = cfg.pages[page]; p.screens = nScreens() + 1; scr = p.screens - 1; sel = -1; touch(); renderGrid(); renderInspector();
   } else if (act === 'del-screen') {

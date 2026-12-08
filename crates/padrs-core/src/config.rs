@@ -137,6 +137,9 @@ pub struct Config {
     #[serde(default)]
     pub settings: Settings,
     pub pages: BTreeMap<String, Page>,
+    /// Ordre d'affichage des pages dans l'éditeur (les pages absentes suivent par ordre alphabétique).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<String>,
 }
 
 pub fn cell_id(page: &str, idx: usize) -> String {
@@ -295,6 +298,7 @@ impl Config {
             },
             settings: Settings::default(),
             pages,
+            order: vec![],
         }
     }
 }
