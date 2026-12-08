@@ -361,7 +361,7 @@ function iconSection(c) {
 
 // ---------------------------------------------------------------- créations et modifications
 
-function select(i) { sel = i; actPick = false; renderGrid(); renderInspector(); }
+function select(i) { actPick = false; sel = i; renderGrid(); renderInspector(); }
 
 function addCell(c) {
   cells().push(setScreen(c));
@@ -369,14 +369,30 @@ function addCell(c) {
   touch(); renderPages();
 }
 
+const WIDGET_CATS = [
+  ['Temps', ['clock', 'world_clock', 'timer', 'pomodoro', 'stopwatch', 'countdown', 'calendar']],
+  ['Son', ['now_playing', 'volume', 'mic', 'vu_meter']],
+  ['Système', ['sysinfo', 'cpu', 'ram', 'disk', 'net', 'uptime', 'battery']],
+  ['Infos et photos', ['weather', 'slideshow']],
+  ['Jeux et détente', ['dice', 'coin', 'counter', 'magic8', 'reflex', 'wanderer']],
+];
+const WIDGET_ICON = {
+  clock: 'clock', world_clock: 'world', timer: 'hourglass', pomodoro: 'alarm', stopwatch: 'clock-hour-4', countdown: 'flag', calendar: 'calendar',
+  now_playing: 'music', volume: 'volume-2', mic: 'microphone', vu_meter: 'activity', sysinfo: 'chart-line', cpu: 'cpu', ram: 'database',
+  disk: 'server', net: 'network', uptime: 'power', battery: 'battery', weather: 'cloud-rain', slideshow: 'photo',
+  dice: 'layout-grid', coin: 'star', counter: 'plus', magic8: 'wand', reflex: 'bolt', wanderer: 'ghost',
+};
+
 function newCellModal(x, y) {
+  const tile = (data, ic, title, sub, cls = '') => `<button class="new-tile ${cls}" data-new="${data}">${iconHtml('tabler:' + ic)}<b>${esc(title)}</b><span>${esc(sub)}</span></button>`;
   $('#modal-box').innerHTML = `<h2>Nouvelle case</h2>
-    <div class="preset" data-new="button"><b>Bouton</b><span class="k">Lancer une action sur le PC</span></div>
-    <div class="preset" data-new="folder"><b>Bouton vers une nouvelle page</b><span class="k">Crée une page et le bouton qui l’ouvre</span></div>
-    <div class="preset-group">Widget</div>
-    ${Object.entries(WIDGETS).map(([k, w]) => `<div class="preset" data-new="widget:${k}">${esc(w.label)}<span class="k">${w.size[0]}×${w.size[1]}</span></div>`).join('')}
-    <div class="preset-group">Raccourcis prêts à l’emploi</div>
-    <div class="preset" data-new="presets"><b>Teams, Zoom, Meet, Slack…</b><span class="k">Voir la liste</span></div>
+    <div class="act-cat">Bouton</div>
+    <div class="new-grid">
+      ${tile('button', 'bolt', 'Bouton d’action', 'Lance une action sur le PC')}
+      ${tile('folder', 'folder', 'Vers une nouvelle page', 'Crée la page et le bouton')}
+      ${tile('presets', 'rocket', 'Raccourcis prêts', 'Teams, Zoom, Meet, Slack…')}
+    </div>
+    ${WIDGET_CATS.map(([cat, ks]) => `<div class="act-cat">Widget · ${esc(cat)}</div><div class="new-grid">${ks.map((k) => tile('widget:' + k, WIDGET_ICON[k] || 'apps', WIDGETS[k].label, WIDGETS[k].size.join('×'))).join('')}</div>`).join('')}
     <p><button class="btn" data-act="close-modal">Annuler</button></p>`;
   $('#modal').classList.remove('hidden');
   $('#modal-box').onclick = (e) => {
@@ -388,6 +404,7 @@ function newCellModal(x, y) {
     closeModal();
     if (kind === 'button') {
       addCell({ pos: [x, y], type: 'button', icon: 'tabler:bolt', label: 'Nouveau bouton', sublabel: '', action: { kind: 'keys', combo: 'ctrl+shift+m' } });
+      actPick = true; renderInspector();
     } else if (kind === 'folder') {
       const name = prompt('Nom de la nouvelle page ?', 'Nouvelle page');
       if (!name) return;
