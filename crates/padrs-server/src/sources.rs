@@ -23,6 +23,8 @@ struct WeatherCache {
     at: Option<Instant>,
     value: Value,
     failed: bool,
+    /// Un rafraîchissement est déjà en cours en arrière-plan.
+    busy: bool,
 }
 
 #[derive(Default)]
@@ -41,7 +43,7 @@ struct SlideCache {
 pub struct Sources {
     stats: Mutex<stats::Sampler>,
     np: Mutex<NowPlayingCache>,
-    weather: tokio::sync::Mutex<WeatherCache>,
+    weather: Mutex<WeatherCache>,
     battery: Mutex<BatteryCache>,
     slides: Mutex<SlideCache>,
     icons: Mutex<HashMap<String, Vec<u8>>>,
@@ -57,7 +59,7 @@ impl Sources {
         Sources {
             stats: Mutex::new(stats::Sampler::new()),
             np: Mutex::new(NowPlayingCache::default()),
-            weather: tokio::sync::Mutex::new(WeatherCache::default()),
+            weather: Mutex::new(WeatherCache::default()),
             battery: Mutex::new(BatteryCache::default()),
             slides: Mutex::new(SlideCache::default()),
             icons: Mutex::new(HashMap::new()),
@@ -174,7 +176,7 @@ async fn widget_state(st: &Arc<AppState>, cell: &Cell) -> Option<Value> {
             let s = Arc::clone(st);
             blocking(move || now_playing(&s)).await?
         }
-        "weather" => Some(weather(st).await),
+        "weather" => Some(weather(st)),
         "world_clock" => Some(world_clock(&cell.options)),
         "battery" => {
             let s = Arc::clone(st);
@@ -254,39 +256,52 @@ fn world_clock(options: &Value) -> Value {
     Value::Array(out)
 }
 
-async fn weather(st: &Arc<AppState>) -> Value {
-    let w = st.config.read().unwrap_or_else(|e| e.into_inner()).settings.weather.clone();
-    let mut c = st.src.weather.lock().await;
+/// Valeur en cache, rendue tout de suite : l'appel internet se fait en arrière-plan,
+/// pour ne jamais retarder les autres cases ni les appuis de la tablette.
+fn weather(st: &Arc<AppState>) -> Value {
+    let mut c = lock(&st.src.weather);
     let ttl = if c.failed { Duration::from_secs(60) } else { Duration::from_secs(600) };
-    if c.at.map(|t| t.elapsed() > ttl).unwrap_or(true) {
-        let url = format!(
-            "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code,wind_speed_10m",
-            w.lat, w.lon
-        );
-        let res = async {
-            let v: Value = st.src.http.get(url).send().await?.error_for_status()?.json().await?;
-            Ok::<Value, reqwest::Error>(v)
+    if !c.busy && c.at.map(|t| t.elapsed() > ttl).unwrap_or(true) {
+        c.busy = true;
+        tokio::spawn(refresh_weather(Arc::clone(st)));
+    }
+    if c.value.is_null() {
+        json!({ "loading": true })
+    } else {
+        c.value.clone()
+    }
+}
+
+async fn refresh_weather(st: Arc<AppState>) {
+    let w = st.config.read().unwrap_or_else(|e| e.into_inner()).settings.weather.clone();
+    let url = format!(
+        "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code,wind_speed_10m",
+        w.lat, w.lon
+    );
+    let res = async {
+        let v: Value = st.src.http.get(url).send().await?.error_for_status()?.json().await?;
+        Ok::<Value, reqwest::Error>(v)
+    }
+    .await;
+    let mut c = lock(&st.src.weather);
+    c.at = Some(Instant::now());
+    c.busy = false;
+    match res {
+        Ok(v) if v.get("current").is_some() => {
+            let cur = &v["current"];
+            c.value = json!({
+                "city": w.city,
+                "temp": cur["temperature_2m"],
+                "code": cur["weather_code"],
+                "wind": cur["wind_speed_10m"],
+            });
+            c.failed = false;
         }
-        .await;
-        c.at = Some(Instant::now());
-        match res {
-            Ok(v) if v.get("current").is_some() => {
-                let cur = &v["current"];
-                c.value = json!({
-                    "city": w.city,
-                    "temp": cur["temperature_2m"],
-                    "code": cur["weather_code"],
-                    "wind": cur["wind_speed_10m"],
-                });
-                c.failed = false;
-            }
-            _ => {
-                c.failed = true;
-                if c.value.is_null() {
-                    c.value = json!({ "error": true });
-                }
+        _ => {
+            c.failed = true;
+            if c.value.is_null() {
+                c.value = json!({ "error": true });
             }
         }
     }
-    c.value.clone()
 }

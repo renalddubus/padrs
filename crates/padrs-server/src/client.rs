@@ -197,13 +197,19 @@ async fn push_state(st: &Arc<AppState>, s: &mut Session, tx: &mut Tx) -> bool {
             None => vec![],
         }
     };
+    let due: Vec<(String, padrs_core::config::Cell)> = cells
+        .into_iter()
+        .filter(|(id, cell)| s.sent.get(id).map(|(t, _)| t.elapsed() >= sources::refresh_interval(cell)).unwrap_or(true))
+        .collect();
+    // Toutes les cases en parallèle : une source lente ne retarde plus les autres.
+    let results = futures_util::future::join_all(due.into_iter().map(|(id, cell)| async move {
+        let v = sources::cell_state(st, &cell).await;
+        (id, v)
+    }))
+    .await;
     let mut values = Map::new();
-    for (id, cell) in cells {
-        let due = s.sent.get(&id).map(|(t, _)| t.elapsed() >= sources::refresh_interval(&cell)).unwrap_or(true);
-        if !due {
-            continue;
-        }
-        if let Some(v) = sources::cell_state(st, &cell).await {
+    for (id, v) in results {
+        if let Some(v) = v {
             let ser = v.to_string();
             let changed = s.sent.get(&id).map(|(_, old)| *old != ser).unwrap_or(true);
             s.sent.insert(id.clone(), (Instant::now(), ser));
