@@ -74,3 +74,14 @@ textarea { min-height: 70px; resize: vertical; font-family: Consolas, monospace;
 .page-item { flex-wrap: wrap; }
 .page-item .acts { display: flex; gap: 4px; width: 100%; }
 .page-item .acts button.small { padding: 2px 8px; font-size: 12px; }
+
+/* Aperçu de la grille aux couleurs du thème actif */
+.grid.pv-papier { --bg:#f2efe8; --card:#ffffff; --line:rgba(0,0,0,.12); --text:#23211c; --muted:#7b776d; --accent:#d9731a; background: #f2efe8; }
+.grid.pv-rdr2 { --bg:#17100a; --card:#281b11; --line:rgba(222,184,124,.25); --text:#efdfba; --muted:#a08863; --accent:#d2402f; background: radial-gradient(ellipse at center, rgba(120,80,40,.3) 0, #17100a 75%); font-family: Rockwell, Georgia, serif; }
+.grid.pv-rdr2 .gcell { border-radius: 8px; }
+.grid.pv-gta6 { --bg:#1a0b38; --card:#2c1450; --line:rgba(255,130,210,.3); --text:#fff4fb; --muted:#c9a1e0; --accent:#ff4fa8; background: linear-gradient(to bottom, #1a0b38 0%, #3d1067 55%, #8a1d7a 85%, #ff6a5c 120%); }
+.grid.pv-gta6 .gcell { border-radius: 24px; }
+.grid.pv-alafrench { --bg:#030703; --card:#051106; --line:#0d4a05; --text:#8cff7a; --muted:#3f9a2c; --accent:#2cec17; background: #030703; font-family: Consolas, "Courier New", monospace; }
+.grid.pv-alafrench .gcell { border-radius: 0; }
+.grid.pv-alafrench .slot { border-radius: 0; }
+.grid.pv-papier .gcell.danger, .grid.pv-rdr2 .gcell.danger, .grid.pv-gta6 .gcell.danger, .grid.pv-alafrench .gcell.danger { border-color: var(--danger); }

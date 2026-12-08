@@ -207,6 +207,17 @@ function renderPages() {
   $('#pages').innerHTML = out.join('');
 }
 
+// Applique le thème actif à l'aperçu de la grille (variables CSS de l'éditeur redéfinies localement).
+function gridTheme() {
+  const g = $('#grid'), t = cfg.theme || 'points';
+  g.className = 'grid pv-' + (t === 'custom' ? 'points' : t);
+  const map = { bg: '--bg', card: '--card', text: '--text', muted: '--muted', accent: '--accent' };
+  for (const [k, v] of Object.entries(map)) {
+    if (t === 'custom' && cfg.custom_theme?.[k]) g.style.setProperty(v, cfg.custom_theme[k]); else g.style.removeProperty(v);
+  }
+  if (t === 'custom') { g.style.setProperty('--line', 'rgba(128,128,128,.35)'); g.style.backgroundColor = cfg.custom_theme.bg; } else { g.style.removeProperty('--line'); g.style.backgroundColor = ''; }
+}
+
 function renderSettings() {
   $('#theme').value = cfg.theme;
   const cc = $('#custom-colors');
@@ -230,6 +241,7 @@ function renderGrid() {
     + (n > 1 ? '<button class="scr-tab" data-act="unfold-screen" title="Transformer cet écran en page (dossier)">Convertir en page</button>' : '')
     + (n > 1 ? '<button class="scr-tab" data-act="del-screen" title="Supprimer cet écran et ses cases">Supprimer cet écran</button>' : '');
   const g = $('#grid');
+  gridTheme();
   g.style.gridTemplateColumns = `repeat(${cfg.grid.cols}, 1fr)`;
   g.style.gridTemplateRows = `repeat(${cfg.grid.rows}, minmax(110px, auto))`;
   const occ = new Set();
@@ -512,8 +524,8 @@ document.addEventListener('input', async (e) => {
   } else if (t.dataset.app !== undefined && c) {
     c.icon = t.value ? 'app:' + t.value : ''; touch(); renderGrid();
   } else if (t.dataset.color) {
-    cfg.custom_theme[t.dataset.color] = t.value; touch();
-  } else if (t.id === 'theme') { cfg.theme = t.value; touch(); renderSettings(); }
+    cfg.custom_theme[t.dataset.color] = t.value; touch(); gridTheme();
+  } else if (t.id === 'theme') { cfg.theme = t.value; touch(); renderSettings(); gridTheme(); }
   else if (t.id === 'cols' || t.id === 'rows') {
     const n = Math.min(12, Math.max(1, parseInt(t.value, 10) || 1));
     cfg.grid[t.id] = n; touch(); renderGrid();
