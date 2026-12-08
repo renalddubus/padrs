@@ -59,13 +59,14 @@ body.theme-papier {
 /* Widgets */
 .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .big-num { font-size: 44px; font-weight: 700; letter-spacing: -1.5px; line-height: 1; }
-.w-clock .big-num, .w-pomodoro .big-num, .w-timer .big-num { position: absolute; left: 21px; bottom: 58px; }
-.w-clock .eyebrow, .w-pomodoro .eyebrow, .w-timer .eyebrow, .w-world_clock .eyebrow, .w-weather .eyebrow, .w-sysinfo .eyebrow, .w-battery .eyebrow, .w-vu_meter .eyebrow { position: absolute; left: 21px; top: 21px; }
+.w-clock .big-num, .w-countdown .big-num, .w-pomodoro .big-num, .w-timer .big-num, .w-stopwatch .big-num, .w-reflex .big-num { position: absolute; left: 21px; bottom: 58px; }
+.w-clock .eyebrow, .w-countdown .eyebrow, .w-reflex .eyebrow, .w-magic8 .eyebrow, .w-counter .eyebrow, .w-stopwatch .eyebrow, .w-dice .eyebrow, .w-coin .eyebrow, .w-wanderer .eyebrow, .w-calendar .eyebrow, .w-pomodoro .eyebrow, .w-timer .eyebrow, .w-world_clock .eyebrow, .w-weather .eyebrow, .w-sysinfo .eyebrow, .w-battery .eyebrow, .w-vu_meter .eyebrow { position: absolute; left: 21px; top: 21px; }
 .w-clock .sub { position: absolute; left: 21px; bottom: 20px; margin: 0; font-size: 14px; color: var(--muted); }
 .pill { position: absolute; left: 21px; right: 21px; bottom: 20px; height: 44px; line-height: 44px; border-radius: 14px; background: #ece9e1; color: #1b1e26; font-size: 15px; font-weight: 600; text-align: center; }
 body.theme-papier .pill { background: #23211c; color: #fff; }
-.w-pomodoro .big-num, .w-timer .big-num { bottom: 76px; }
-.w-pomodoro.run .pill, .w-timer.run .pill { background: var(--accent); color: #1b1e26; }
+.w-pomodoro .big-num, .w-timer .big-num, .w-stopwatch .big-num, .w-reflex .big-num { bottom: 76px; }
+.w-countdown .sub { position: absolute; left: 21px; bottom: 20px; margin: 0; font-size: 14px; color: var(--muted); }
+.w-pomodoro.run .pill, .w-timer.run .pill, .w-stopwatch.run .pill, .w-reflex.run .pill { background: var(--accent); color: #1b1e26; }
 
 .np-cover { position: absolute; left: 21px; top: 21px; width: 88px; height: 88px; border-radius: 16px; background: #262a33; overflow: hidden; color: var(--muted); font-size: 13px; text-align: center; line-height: 88px; }
 body.theme-papier .np-cover { background: #e8e4da; }
@@ -129,3 +130,85 @@ h1 { font-size: 40px; line-height: 1.1; margin: 0 0 22px; letter-spacing: -1px; 
 
 .toast { position: absolute; left: 50%; bottom: 40px; -webkit-transform: translateX(-50%); transform: translateX(-50%); padding: 12px 24px; border-radius: 16px; background: #ece9e1; color: #1b1e26; font-size: 16px; font-weight: 600; max-width: 80%; z-index: 10; }
 .toast.err { background: #ffb3b3; }
+
+/* Cartes ludiques */
+.hint-line { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 13px; color: var(--muted); }
+.die-wrap, .coin-wrap { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -44px 0 0 -38px; -webkit-transform: scale(0.7); transform: scale(0.7); }
+.die-sh, .coin-sh { position: absolute; left: 10px; right: 10px; bottom: -6px; height: 10px; border-radius: 50%; background: rgba(0,0,0,0.35); }
+.die { position: absolute; left: 0; top: 0; width: 76px; height: 76px; border-radius: 18px; padding: 11px; -webkit-box-sizing: border-box; box-sizing: border-box;
+  background: #f6f3ea; background-image: -webkit-linear-gradient(top left, #ffffff, #e2ddd0); background-image: linear-gradient(135deg, #ffffff, #e2ddd0);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.12), inset 0 2px 0 rgba(255,255,255,0.9), 0 2px 0 rgba(0,0,0,0.25); }
+.die i { float: left; width: 33.33%; height: 33.33%; position: relative; }
+.die i.on:after { content: ''; position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #1b1e26; box-shadow: inset 0 2px 2px rgba(255,255,255,0.18); }
+.die i.on.a:after { background: var(--accent); }
+.die.num { padding: 0; text-align: center; }
+.die.num b { font-size: 32px; line-height: 76px; color: #1b1e26; letter-spacing: -1px; }
+.die-wrap.roll .die { -webkit-animation: padrs-tumble 0.5s linear infinite; animation: padrs-tumble 0.5s linear infinite; }
+.die-wrap.roll .die-sh { -webkit-transform: scaleX(0.7); transform: scaleX(0.7); opacity: 0.6; }
+@-webkit-keyframes padrs-tumble { 0% { -webkit-transform: translateY(0) rotate(0); } 25% { -webkit-transform: translateY(-14px) rotate(90deg); } 50% { -webkit-transform: translateY(0) rotate(180deg); } 75% { -webkit-transform: translateY(-10px) rotate(270deg); } 100% { -webkit-transform: translateY(0) rotate(360deg); } }
+@keyframes padrs-tumble { 0% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-14px) rotate(90deg); } 50% { transform: translateY(0) rotate(180deg); } 75% { transform: translateY(-10px) rotate(270deg); } 100% { transform: translateY(0) rotate(360deg); } }
+
+.coin { position: absolute; left: 0; top: 0; width: 76px; height: 76px; border-radius: 50%; -webkit-perspective: 300px;
+  background: #d9a73a; background-image: -webkit-radial-gradient(35% 30%, #fbe28a, #e8b94a 55%, #b8862a); background-image: radial-gradient(circle at 35% 30%, #fbe28a, #e8b94a 55%, #b8862a);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18), 0 2px 0 rgba(0,0,0,0.25); }
+.coin-in { position: absolute; left: 7px; top: 7px; right: 7px; bottom: 7px; border-radius: 50%; border: 2px dashed rgba(120,80,10,0.55); text-align: center; }
+.coin-in span { display: block; line-height: 58px; font-size: 14px; font-weight: 800; letter-spacing: 0.8px; color: #7a5410; text-shadow: 0 1px 0 rgba(255,255,255,0.45); }
+.coin-wrap.flip .coin { -webkit-animation: padrs-flip 0.8s ease-in-out; animation: padrs-flip 0.8s ease-in-out; }
+.coin-wrap.flip .coin-sh { -webkit-transform: scaleX(0.5); transform: scaleX(0.5); opacity: 0.5; }
+@-webkit-keyframes padrs-flip { 0% { -webkit-transform: translateY(0) rotateX(0); } 50% { -webkit-transform: translateY(-26px) rotateX(900deg); } 100% { -webkit-transform: translateY(0) rotateX(1800deg); } }
+@keyframes padrs-flip { 0% { transform: translateY(0) rotateX(0); } 50% { transform: translateY(-26px) rotateX(900deg); } 100% { transform: translateY(0) rotateX(1800deg); } }
+
+.cnt-num { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-weight: 700; letter-spacing: -2px; line-height: 50px; font-variant-numeric: tabular-nums; }
+.cnt-num.bump { -webkit-animation: padrs-bump 0.18s ease-out; animation: padrs-bump 0.18s ease-out; }
+@-webkit-keyframes padrs-bump { 50% { -webkit-transform: scale(1.18); } }
+@keyframes padrs-bump { 50% { transform: scale(1.18); } }
+.cnt-btns { position: absolute; left: 24px; right: 24px; bottom: 18px; height: 28px; }
+.cnt-btns span { position: absolute; top: 0; height: 28px; line-height: 26px; border-radius: 10px; text-align: center; font-size: 18px; font-weight: 700; }
+.cnt-btns .m { left: 0; width: 38%; background: rgba(255,255,255,0.08); color: var(--muted); }
+.cnt-btns .p { right: 0; width: 58%; background: var(--accent); color: #1b1e26; }
+body.theme-papier .cnt-btns .m { background: rgba(0,0,0,0.07); }
+.guy { position: absolute; left: 0; top: 0; width: 44px; height: 60px; }
+.guy .shadow { position: absolute; left: 6px; bottom: 0; width: 32px; height: 7px; border-radius: 50%; background: rgba(0,0,0,0.3); }
+.guy-in, .guy .bob { position: absolute; left: 0; top: 0; width: 44px; height: 60px; }
+.guy i { position: absolute; display: block; }
+.guy .bd { left: 7px; top: 6px; width: 30px; height: 38px; border-radius: 15px 15px 13px 13px; background: var(--accent); background-image: -webkit-linear-gradient(top, rgba(255,255,255,0.28), rgba(255,255,255,0) 55%, rgba(0,0,0,0.16)); background-image: linear-gradient(to bottom, rgba(255,255,255,0.28), rgba(255,255,255,0) 55%, rgba(0,0,0,0.16)); }
+.guy .tuft { left: 12px; top: -7px; width: 6px; height: 9px; border-radius: 3px 3px 0 0; background: var(--accent); -webkit-transform: rotate(-14deg); transform: rotate(-14deg); box-shadow: 8px 2px 0 -1px var(--accent); }
+.guy .ey { top: 11px; width: 10px; height: 12px; border-radius: 50%; background: #fff; }
+.guy .ey.l { left: 5px; } .guy .ey.r { left: 16px; }
+.guy .ey i { left: 4px; top: 4px; width: 5px; height: 6px; border-radius: 50%; background: #1b1e26; }
+.guy.blink .ey { -webkit-transform: scaleY(0.12); transform: scaleY(0.12); }
+.guy .ck { top: 24px; width: 6px; height: 4px; border-radius: 50%; background: rgba(255,90,90,0.45); }
+.guy .ck.l { left: 2px; } .guy .ck.r { left: 22px; }
+.guy .mo { left: 11px; top: 25px; width: 9px; height: 5px; border-bottom: 2px solid #1b1e26; border-radius: 0 0 9px 9px; }
+.guy .ar { top: 23px; width: 6px; height: 15px; border-radius: 3px 3px 5px 5px; background: var(--accent); box-shadow: inset 0 0 0 20px rgba(0,0,0,0.2); -webkit-transform-origin: 50% 2px; transform-origin: 50% 2px; }
+.guy .ar.l { left: 2px; } .guy .ar.r { left: 36px; }
+.guy .lg { top: 42px; width: 8px; height: 14px; border-radius: 3px 3px 6px 6px; background: var(--accent); box-shadow: inset 0 0 0 20px rgba(0,0,0,0.3); -webkit-transform-origin: 50% 2px; transform-origin: 50% 2px; }
+.guy .lg.l { left: 11px; } .guy .lg.r { left: 25px; }
+.guy .bob { -webkit-animation: padrs-breathe 2.4s ease-in-out infinite; animation: padrs-breathe 2.4s ease-in-out infinite; -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; }
+.guy.walk .bob { -webkit-animation: padrs-bob 0.36s ease-in-out infinite; animation: padrs-bob 0.36s ease-in-out infinite; }
+.guy.walk .lg.l, .guy.walk .ar.r { -webkit-animation: padrs-swing 0.36s ease-in-out infinite alternate; animation: padrs-swing 0.36s ease-in-out infinite alternate; }
+.guy.walk .lg.r, .guy.walk .ar.l { -webkit-animation: padrs-swing 0.36s ease-in-out infinite alternate-reverse; animation: padrs-swing 0.36s ease-in-out infinite alternate-reverse; }
+.guy.hop .guy-in { -webkit-animation: padrs-hop 0.45s ease-out; animation: padrs-hop 0.45s ease-out; }
+@-webkit-keyframes padrs-swing { from { -webkit-transform: rotate(-28deg); } to { -webkit-transform: rotate(28deg); } }
+@keyframes padrs-swing { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+@-webkit-keyframes padrs-bob { 0%, 100% { -webkit-transform: translateY(0); } 50% { -webkit-transform: translateY(-3px); } }
+@keyframes padrs-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@-webkit-keyframes padrs-breathe { 0%, 100% { -webkit-transform: scale(1, 1); } 50% { -webkit-transform: scale(1.03, 0.97); } }
+@keyframes padrs-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.97); } }
+@-webkit-keyframes padrs-hop { 50% { -webkit-transform: translateY(-22px); } }
+@keyframes padrs-hop { 50% { transform: translateY(-22px); } }
+
+.cal { position: absolute; left: 14px; right: 14px; top: 44px; bottom: 12px; }
+.cal table { width: 100%; height: 100%; table-layout: fixed; border-collapse: collapse; }
+.cal th { font-size: 11px; color: var(--muted); font-weight: 700; }
+.cal td { text-align: center; font-size: 15px; vertical-align: middle; }
+.cal td.today span { display: inline-block; min-width: 26px; line-height: 26px; border-radius: 13px; background: var(--accent); color: #1b1e26; font-weight: 700; }
+
+.w-magic8 .sub { position: absolute; left: 14px; right: 14px; bottom: 16px; margin: 0; text-align: center; font-size: 14px; color: var(--text); white-space: normal; }
+.ball { position: absolute; left: 50%; top: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: #14161c; border: 2px solid var(--border); color: #fff; text-align: center; line-height: 62px; font-size: 30px; font-weight: 800; }
+.ball.shake { -webkit-animation: padrs-shake 0.8s linear; animation: padrs-shake 0.8s linear; }
+@-webkit-keyframes padrs-shake { 10%, 50%, 90% { -webkit-transform: translateX(-8px) rotate(-8deg); } 30%, 70% { -webkit-transform: translateX(8px) rotate(8deg); } }
+@keyframes padrs-shake { 10%, 50%, 90% { transform: translateX(-8px) rotate(-8deg); } 30%, 70% { transform: translateX(8px) rotate(8deg); } }
+
+.w-reflex .big-num { left: 0; right: 0; bottom: auto; top: 46px; text-align: center; font-size: 30px; letter-spacing: -1px; }
+.w-reflex .pill { left: 24px; right: 24px; bottom: 18px; height: 30px; line-height: 30px; border-radius: 10px; font-size: 12px; }

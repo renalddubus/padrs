@@ -39,6 +39,15 @@ const WIDGETS = {
   vu_meter: { label: 'VU-mètre', size: [1, 1] },
   slideshow: { label: 'Diaporama photo', size: [2, 2], fields: [{ k: 'seconds', t: 'number', def: 10, label: 'Secondes par photo' }] },
   battery: { label: 'Batterie des accessoires Bluetooth', size: [1, 1] },
+  wanderer: { label: 'Petit bonhomme qui se promène', size: [2, 2] },
+  dice: { label: 'Dé', size: [1, 1], fields: [{ k: 'sides', t: 'number', def: 6, label: 'Nombre de faces' }] },
+  coin: { label: 'Pile ou face', size: [1, 1] },
+  counter: { label: 'Compteur (toucher = +1)', size: [1, 1] },
+  stopwatch: { label: 'Chronomètre', size: [1, 1] },
+  calendar: { label: 'Calendrier du mois', size: [2, 2] },
+  magic8: { label: 'Boule magique', size: [1, 1] },
+  countdown: { label: 'Compte à rebours (jours)', size: [1, 1], fields: [{ k: 'label', t: 'text', def: 'Vacances', label: 'Titre' }, { k: 'date', t: 'date', def: '', label: 'Date' }] },
+  reflex: { label: 'Jeu de réflexes', size: [1, 1] },
 };
 
 const TONES = [['', 'Aucune'], ['teams', 'Teams'], ['zoom', 'Zoom'], ['slack', 'Slack'], ['meet', 'Meet'], ['danger', 'Danger (rouge)']];
@@ -271,7 +280,7 @@ function renderInspector() {
   } else {
     const wd = WIDGETS[c.widget] || {};
     html += `<h3>Widget</h3><label>Type<select data-f="widget">${Object.entries(WIDGETS).map(([k, x]) => `<option value="${k}" ${k === c.widget ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`;
-    (wd.fields || []).forEach((f) => { html += fieldHtml(f, c.options?.[f.k], `data-o="${f.k}" data-num="1"`); });
+    (wd.fields || []).forEach((f) => { html += fieldHtml(f, c.options?.[f.k], `data-o="${f.k}" data-num="${f.t === 'number' ? 1 : 0}"`); });
     if (c.widget === 'world_clock') {
       const zones = (c.options?.zones || [{ name: 'Paris', tz: 'Europe/Paris' }, { name: 'New York', tz: 'America/New_York' }, { name: 'Tokyo', tz: 'Asia/Tokyo' }]).map((z) => `${z.name}|${z.tz}`).join('\n');
       html += `<label>Villes (une par ligne : Nom|Fuseau)<textarea data-zones>${esc(zones)}</textarea></label><div class="hint">Fuseaux au format IANA, ex. Europe/Paris, America/Chicago.</div>`;
@@ -487,7 +496,7 @@ document.addEventListener('input', async (e) => {
   } else if (t.dataset.a && c) {
     c.action[t.dataset.a] = t.dataset.num === '1' ? Number(t.value) || 0 : t.value; touch(); renderGrid();
   } else if (t.dataset.o && c) {
-    (c.options ||= {})[t.dataset.o] = Number(t.value) || 0; touch();
+    (c.options ||= {})[t.dataset.o] = t.dataset.num === '1' ? (Number(t.value) || 0) : t.value; touch();
   } else if (t.dataset.zones !== undefined && c) {
     const zones = t.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, tz] = l.split('|'); return { name: (name || '').trim(), tz: (tz || '').trim() }; }).filter((z) => z.name && z.tz);
     (c.options ||= {}).zones = zones; touch();

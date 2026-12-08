@@ -527,6 +527,185 @@
     };
   };
 
+  /* ----- Cartes ludiques et utilitaires locaux (sans le PC) ----- */
+  function onHold(e, ms, fn) {
+    var t = null;
+    e.addEventListener('touchstart', function () { clearTimeout(t); t = setTimeout(function () { t = null; fn(); }, ms); }, false);
+    e.addEventListener('touchend', function () { clearTimeout(t); }, false);
+    e.addEventListener('touchmove', function () { clearTimeout(t); }, false);
+  }
+  function store(key, val) {
+    try { if (val === undefined) { return window.localStorage.getItem(key); } window.localStorage.setItem(key, val); } catch (e) { return null; }
+    return null;
+  }
+
+  WIDGETS.wanderer = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Petit bonhomme</div><div class="guy"><div class="shadow"></div><div class="guy-in"><div class="bob"><i class="lg l"></i><i class="lg r"></i><i class="ar l"></i><i class="ar r"></i><i class="bd"><i class="tuft"></i><i class="ey l"><i></i></i><i class="ey r"><i></i></i><i class="ck l"></i><i class="ck r"></i><i class="mo"></i></i></div></div></div>';
+    var guy = el.children[1], inn = guy.children[1], x = -1, y = 0, wait = 0, faceLeft = false;
+    function setPos(nx, ny, secs) {
+      var tr = 'translate3d(' + Math.round(nx) + 'px,' + Math.round(ny) + 'px,0)';
+      guy.style.webkitTransition = guy.style.transition = secs ? '-webkit-transform ' + secs + 's linear, transform ' + secs + 's linear' : 'none';
+      guy.style.webkitTransform = guy.style.transform = tr;
+    }
+    o.tick = function () {
+      var w = el.clientWidth - 2 - 44, h = el.clientHeight - 2 - 60 - 8;
+      if (w <= 0 || h <= 0) { return; }
+      if (x < 0) { x = Math.random() * w; y = 36 + Math.random() * (h - 36); setPos(x, y, 0); return; }
+      if (Math.random() < 0.2) { addCls(guy, 'blink'); setTimeout(function () { rmCls(guy, 'blink'); }, 150); }
+      if (wait > 0) { wait--; return; }
+      if (Math.random() < 0.3) { wait = 1 + Math.floor(Math.random() * 2); return; }
+      var nx = Math.random() * w, ny = 36 + Math.random() * Math.max(0, h - 36);
+      var dist = Math.sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y)), secs = Math.max(0.8, dist / 55);
+      faceLeft = nx < x; inn.style.webkitTransform = inn.style.transform = faceLeft ? 'scaleX(-1)' : 'none';
+      x = nx; y = ny; setPos(x, y, secs);
+      addCls(guy, 'walk');
+      wait = Math.round(secs);
+      setTimeout(function () { rmCls(guy, 'walk'); }, secs * 1000);
+    };
+    onTap(el, function () { addCls(guy, 'hop'); setTimeout(function () { rmCls(guy, 'hop'); }, 450); });
+    o.tick();
+  };
+
+  var PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  WIDGETS.dice = function (o, el, id, opt) {
+    var sides = Math.max(2, Math.min(100, Math.round(opt.sides || 6))), busy = false;
+    el.innerHTML = '<div class="eyebrow">Dé · ' + sides + '</div><div class="die-wrap"><div class="die-sh"></div><div class="die"></div></div><div class="hint-line">Touchez pour lancer</div>';
+    var wrap = el.children[1], die = wrap.children[1], hint = el.children[2];
+    function show(n) {
+      var h = '', i;
+      if (sides === 6) { for (i = 0; i < 9; i++) { h += '<i></i>'; } die.innerHTML = h; for (i = 0; i < PIPS[n].length; i++) { die.children[PIPS[n][i]].className = 'on'; } rmCls(die, 'num'); }
+      else { die.innerHTML = '<b>' + n + '</b>'; addCls(die, 'num'); }
+    }
+    function roll() {
+      if (busy) { return; }
+      busy = true; var k = 0, n = 1; addCls(wrap, 'roll'); hint.textContent = '';
+      (function step() {
+        n = 1 + Math.floor(Math.random() * sides); show(n); k++;
+        if (k < 9) { setTimeout(step, 55 + k * 16); } else { rmCls(wrap, 'roll'); hint.textContent = sides === 6 ? 'Résultat : ' + n : ''; busy = false; }
+      })();
+    }
+    onTap(el, roll);
+    show(1 + Math.floor(Math.random() * sides));
+  };
+
+  WIDGETS.coin = function (o, el, id) {
+    el.innerHTML = '<div class="eyebrow">Pile ou face</div><div class="coin-wrap"><div class="coin-sh"></div><div class="coin"><div class="coin-in"><span>?</span></div></div></div><div class="hint-line">Touchez pour lancer</div>';
+    var wrap = el.children[1], coin = wrap.children[1], lab = coin.children[0].children[0], hint = el.children[2], busy = false, tally = { P: 0, F: 0 };
+    onTap(el, function () {
+      if (busy) { return; }
+      busy = true; addCls(wrap, 'flip'); lab.textContent = ''; hint.textContent = '';
+      setTimeout(function () {
+        var pile = Math.random() < 0.5; rmCls(wrap, 'flip'); lab.textContent = pile ? 'PILE' : 'FACE';
+        if (pile) { tally.P++; } else { tally.F++; }
+        hint.textContent = 'Pile ' + tally.P + ' · Face ' + tally.F; busy = false;
+      }, 800);
+    });
+  };
+
+  WIDGETS.counter = function (o, el, id, opt) {
+    var key = 'padrs.counter.' + id, n = parseInt(store(key), 10) || 0, held = false;
+    el.innerHTML = '<div class="eyebrow">Compteur</div><div class="cnt-num"></div><div class="cnt-btns"><span class="m">−</span><span class="p">+</span></div>';
+    var num = el.children[1];
+    function paint(bump) {
+      num.textContent = n; num.style.fontSize = (n > 999 ? 28 : (n > 99 ? 36 : 46)) + 'px';
+      if (bump) { rmCls(num, 'bump'); void num.offsetWidth; addCls(num, 'bump'); }
+    }
+    onTap(el, function (ev) {
+      if (held) { held = false; return; }
+      var t = ev && (ev.changedTouches && ev.changedTouches[0] ? ev.changedTouches[0] : ev), r = el.getBoundingClientRect();
+      var minus = t && t.clientX !== undefined && t.clientX < r.left + r.width / 2 && t.clientY > r.top + r.height * 0.6;
+      n = minus ? Math.max(0, n - 1) : n + 1; store(key, String(n)); paint(true);
+    });
+    onHold(el, 900, function () { held = true; n = 0; store(key, '0'); paint(true); toast('Compteur remis à zéro'); });
+    paint();
+  };
+
+  WIDGETS.stopwatch = function (o, el, id) {
+    var m = local['sw' + id] || (local['sw' + id] = { running: false, acc: 0, start: 0 }), held = false;
+    el.innerHTML = '<div class="eyebrow">Chronomètre</div><div class="big-num"></div><div class="pill"></div>';
+    var num = el.children[1], pill = el.children[2];
+    function total() { return m.acc + (m.running ? Date.now() - m.start : 0); }
+    function paint() {
+      var s = Math.floor(total() / 1000);
+      num.textContent = s >= 3600 ? Math.floor(s / 3600) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60) : fmtTime(s);
+      pill.textContent = m.running ? 'Arrêter' : (m.acc ? 'Reprendre · maintenir = zéro' : 'Démarrer');
+      if (m.running) { addCls(el, 'run'); } else { rmCls(el, 'run'); }
+    }
+    o.tick = paint;
+    onTap(el, function () {
+      if (held) { held = false; return; }
+      if (m.running) { m.acc += Date.now() - m.start; m.running = false; } else { m.start = Date.now(); m.running = true; }
+      paint();
+    });
+    onHold(el, 900, function () { held = true; m.running = false; m.acc = 0; paint(); toast('Chronomètre remis à zéro'); });
+    paint();
+  };
+
+  WIDGETS.calendar = function (o, el) {
+    el.innerHTML = '<div class="eyebrow"></div><div class="cal"></div>';
+    var eb = el.children[0], cal = el.children[1], shown = '';
+    o.tick = function () {
+      var d = new Date(), key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+      if (key === shown) { return; }
+      shown = key; eb.textContent = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+      var first = (new Date(d.getFullYear(), d.getMonth(), 1).getDay() + 6) % 7, days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      var h = '<table><tr><th>L</th><th>M</th><th>M</th><th>J</th><th>V</th><th>S</th><th>D</th></tr><tr>', i, col = 0;
+      for (i = 0; i < first; i++) { h += '<td></td>'; col++; }
+      for (i = 1; i <= days; i++) {
+        if (col === 7) { h += '</tr><tr>'; col = 0; }
+        h += '<td' + (i === d.getDate() ? ' class="today"' : '') + '><span>' + i + '</span></td>'; col++;
+      }
+      while (col < 7 && col > 0) { h += '<td></td>'; col++; }
+      cal.innerHTML = h + '</tr></table>';
+    };
+    o.tick();
+  };
+
+  var BALL = ['Oui, sans aucun doute', 'C’est certain', 'Très probablement', 'Les signes disent oui', 'Demandez plus tard', 'Impossible à dire', 'Mieux vaut ne pas répondre', 'N’y comptez pas', 'Très peu probable', 'Ma réponse est non'];
+  WIDGETS.magic8 = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Boule magique</div><div class="ball"><span>8</span></div><div class="sub">Posez une question, touchez</div>';
+    var ball = el.children[1], lab = ball.children[0], sub = el.children[2], busy = false;
+    onTap(el, function () {
+      if (busy) { return; }
+      busy = true; addCls(ball, 'shake'); lab.textContent = '8'; lab.className = '';
+      setTimeout(function () { rmCls(ball, 'shake'); lab.className = 'ans'; lab.textContent = ''; sub.textContent = BALL[Math.floor(Math.random() * BALL.length)]; lab.textContent = '✦'; busy = false; }, 800);
+    });
+  };
+
+  WIDGETS.countdown = function (o, el, id, opt) {
+    var label = opt.label || 'Compte à rebours', target = new Date(String(opt.date || '') + 'T00:00:00');
+    el.innerHTML = '<div class="eyebrow">' + esc(label) + '</div><div class="big-num"></div><div class="sub"></div>';
+    var num = el.children[1], sub = el.children[2];
+    o.tick = function () {
+      if (isNaN(target.getTime())) { num.textContent = '–'; sub.textContent = 'Choisissez une date dans l’éditeur'; return; }
+      var days = Math.ceil((target.getTime() - Date.now()) / 86400000);
+      if (days > 0) { num.textContent = days; sub.textContent = days === 1 ? 'jour restant' : 'jours restants'; }
+      else if (days === 0) { num.textContent = '0'; sub.textContent = 'C’est aujourd’hui !'; }
+      else { num.textContent = -days; sub.textContent = days === -1 ? 'jour écoulé' : 'jours écoulés'; }
+    };
+    o.tick();
+  };
+
+  WIDGETS.reflex = function (o, el, id) {
+    var best = parseInt(store('padrs.reflex.' + id), 10) || 0, st = 'idle', t0 = 0, to = null;
+    el.innerHTML = '<div class="eyebrow">Réflexes</div><div class="big-num">–</div><div class="pill"></div>';
+    var num = el.children[1], pill = el.children[2];
+    function idle(msg) { st = 'idle'; rmCls(el, 'run'); pill.textContent = msg || 'Touchez pour jouer'; }
+    onTap(el, function () {
+      if (st === 'idle') {
+        st = 'wait'; num.textContent = '…'; pill.textContent = 'Attendez le vert';
+        to = setTimeout(function () { st = 'go'; t0 = Date.now(); addCls(el, 'run'); num.textContent = 'GO'; pill.textContent = 'Touchez !'; }, 1200 + Math.random() * 2800);
+      } else if (st === 'wait') {
+        clearTimeout(to); num.textContent = 'Trop tôt'; idle();
+      } else if (st === 'go') {
+        var ms = Date.now() - t0; num.textContent = ms + ' ms';
+        if (!best || ms < best) { best = ms; store('padrs.reflex.' + id, String(ms)); }
+        idle('Record ' + best + ' ms · rejouer');
+      }
+    });
+    idle(best ? 'Record ' + best + ' ms · jouer' : null);
+  };
+
   function mergeState(values) {
     for (var id in values) {
       if (values.hasOwnProperty(id)) { state[id] = values[id]; if (cells[id] && cells[id].update) { cells[id].update(values[id]); } }
