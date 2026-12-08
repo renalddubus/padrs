@@ -157,11 +157,16 @@ async fn widget_state(st: &Arc<AppState>, cell: &Cell) -> Option<Value> {
         })
         .await?,
         "vu_meter" => blocking(|| Some(json!({ "level": audio::peak().unwrap_or(0.0) }))).await?,
-        "sysinfo" => {
+        "sysinfo" | "cpu" | "ram" | "disk" | "net" | "uptime" => {
             let s = Arc::clone(st);
             blocking(move || {
                 let v = lock(&s.src.stats).sample();
-                Some(json!({ "cpu": v.cpu, "mem": v.mem, "down": v.down, "up": v.up }))
+                Some(json!({
+                    "cpu": v.cpu, "mem": v.mem, "down": v.down, "up": v.up,
+                    "mem_used": v.mem_used, "mem_total": v.mem_total,
+                    "disks": v.disks, "disk": v.disk, "disk_free": v.disk_free, "disk_total": v.disk_total,
+                    "uptime": v.uptime
+                }))
             })
             .await?
         }

@@ -60,7 +60,7 @@ body.theme-papier {
 .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .big-num { font-size: 44px; font-weight: 700; letter-spacing: -1.5px; line-height: 1; }
 .w-clock .big-num, .w-countdown .big-num, .w-pomodoro .big-num, .w-timer .big-num, .w-stopwatch .big-num, .w-reflex .big-num { position: absolute; left: 21px; bottom: 58px; }
-.w-clock .eyebrow, .w-countdown .eyebrow, .w-reflex .eyebrow, .w-magic8 .eyebrow, .w-counter .eyebrow, .w-stopwatch .eyebrow, .w-dice .eyebrow, .w-coin .eyebrow, .w-wanderer .eyebrow, .w-calendar .eyebrow, .w-pomodoro .eyebrow, .w-timer .eyebrow, .w-world_clock .eyebrow, .w-weather .eyebrow, .w-sysinfo .eyebrow, .w-battery .eyebrow, .w-vu_meter .eyebrow { position: absolute; left: 21px; top: 21px; }
+.w-clock .eyebrow, .w-countdown .eyebrow, .w-reflex .eyebrow, .w-magic8 .eyebrow, .w-counter .eyebrow, .w-stopwatch .eyebrow, .w-dice .eyebrow, .w-coin .eyebrow, .w-wanderer .eyebrow, .w-calendar .eyebrow, .w-pomodoro .eyebrow, .w-timer .eyebrow, .w-world_clock .eyebrow, .w-weather .eyebrow, .w-sysinfo .eyebrow, .w-battery .eyebrow, .w-vu_meter .eyebrow, .w-cpu .eyebrow, .w-ram .eyebrow, .w-disk .eyebrow, .w-net .eyebrow, .w-uptime .eyebrow { position: absolute; left: 21px; top: 21px; }
 .w-clock .sub { position: absolute; left: 21px; bottom: 20px; margin: 0; font-size: 14px; color: var(--muted); }
 .pill { position: absolute; left: 21px; right: 21px; bottom: 20px; height: 44px; line-height: 44px; border-radius: 14px; background: #ece9e1; color: #1b1e26; font-size: 15px; font-weight: 600; text-align: center; }
 body.theme-papier .pill { background: #23211c; color: #fff; }
@@ -212,3 +212,23 @@ body.theme-papier .cnt-btns .m { background: rgba(0,0,0,0.07); }
 
 .w-reflex .big-num { left: 0; right: 0; bottom: auto; top: 46px; text-align: center; font-size: 30px; letter-spacing: -1px; }
 .w-reflex .pill { left: 24px; right: 24px; bottom: 18px; height: 30px; line-height: 30px; border-radius: 10px; font-size: 12px; }
+
+.w-cpu .eyebrow, .w-ram .eyebrow, .w-disk .eyebrow, .w-net .eyebrow, .w-uptime .eyebrow { font-size: 11px; letter-spacing: 0.8px; }
+.gauge { position: absolute; left: 50%; top: 46px; width: 66px; height: 66px; margin-left: -33px; }
+.gauge svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.gauge circle { fill: none; stroke-width: 8; }
+.g-bg { stroke: var(--track); } .g-fg { stroke: var(--accent); stroke-linecap: round; } .g-fg.hot { stroke: #ff6f6f; }
+.gauge b { position: absolute; left: 0; right: 0; top: 50%; margin-top: -7px; text-align: center; font-size: 14px; line-height: 14px; font-weight: 700; }
+.w-cpu .sub, .w-ram .sub, .w-disk .sub { position: absolute; left: 12px; right: 12px; bottom: 16px; margin: 0; text-align: center; font-size: 12px; }
+.spark { position: absolute; left: 21px; right: 21px; top: 50px; bottom: 20px; }
+.spark i { position: absolute; bottom: 0; border-radius: 2px; background: var(--track); height: 0; }
+.w-net .spark { left: 64%; right: 21px; }
+.w-net .spark i { background: var(--accent); opacity: 0.85; }
+.nt { position: absolute; left: 21px; top: 48px; width: 55%; }
+.nt div { margin-bottom: 6px; }
+.nt em { display: block; font-style: normal; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+.nt b { font-size: 20px; font-weight: 700; white-space: nowrap; }
+.w-uptime .big-num { position: absolute; left: 21px; bottom: 46px; font-size: 28px; white-space: nowrap; }
+.w-uptime .sub { position: absolute; left: 21px; right: 21px; bottom: 20px; margin: 0; font-size: 12px; }
+.dk { top: 42px; } .dk .meter { margin: 0 0 9px; } .dk .m-l { font-size: 11px; margin-bottom: 4px; }
+.dk { overflow-y: auto; -webkit-overflow-scrolling: touch; }

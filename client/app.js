@@ -527,6 +527,62 @@
     };
   };
 
+  /* ----- Ressources système : une carte par mesure, avec historique ----- */
+  function netCard(o, el) {
+    var N = 24, hist = [], i, step = 100 / N, bars = [];
+    el.innerHTML = '<div class="eyebrow">Réseau</div><div class="spark"></div><div class="nt"><div><em>Réception</em><b></b></div><div><em>Émission</em><b></b></div></div>';
+    var sp = el.children[1], vals = el.querySelectorAll('.nt b');
+    for (i = 0; i < N; i++) { var b = mk('i'); b.style.left = (i * step) + '%'; b.style.width = (step * 0.7) + '%'; sp.appendChild(b); bars.push(b); }
+    o.update = function (v) {
+      if (!v) { return; }
+      hist.push(Math.min(100, Math.sqrt((v.down + v.up) / 10240) * 100)); if (hist.length > N) { hist.shift(); }
+      for (var j = 0; j < N; j++) { var h = hist[j - (N - hist.length)]; bars[j].style.height = h === undefined ? '0' : Math.max(5, h) + '%'; }
+      vals[0].textContent = ko(v.down); vals[1].textContent = ko(v.up);
+    };
+  }
+  /* Jauge circulaire (SVG, Safari 9 compatible). */
+  function gaugeCard(title, read) {
+    var C = 2 * Math.PI * 46;
+    return function (o, el) {
+      el.innerHTML = '<div class="eyebrow">' + title + '</div><div class="gauge"><svg viewBox="0 0 100 100"><circle class="g-bg" cx="50" cy="50" r="46"></circle><circle class="g-fg" cx="50" cy="50" r="46" transform="rotate(-90 50 50)"></circle></svg><b>–</b></div><div class="sub"></div>';
+      var fg = el.querySelector('.g-fg'), num = el.querySelector('.gauge b'), sub = el.children[2];
+      fg.setAttribute('stroke-dasharray', '0 ' + C);
+      o.update = function (v) {
+        if (!v) { return; }
+        var r = read(v), p = Math.max(0, Math.min(100, r.pct || 0));
+        fg.setAttribute('stroke-dasharray', (C * p / 100) + ' ' + C);
+        fg.setAttribute('class', p > 85 ? 'g-fg hot' : 'g-fg');
+        num.textContent = Math.round(p) + ' %'; sub.textContent = r.sub;
+      };
+    };
+  }
+  function go(n) { return (Math.round(n * 10) / 10).toString().replace('.', ','); }
+  function ko(n) { return n >= 1024 ? go(n / 1024) + ' Mo/s' : Math.round(n) + ' Ko/s'; }
+  WIDGETS.cpu = gaugeCard('Processeur', function (v) { return { pct: v.cpu, sub: 'Charge globale' }; });
+  WIDGETS.ram = gaugeCard('Mémoire', function (v) { return { pct: v.mem, sub: go(v.mem_used) + ' / ' + go(v.mem_total) + ' Go' }; });
+  WIDGETS.disk = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Disques</div><div class="rows dk"></div>';
+    var rows = el.children[1];
+    o.update = function (v) {
+      var d = v && v.disks, h = '', i;
+      for (i = 0; d && i < d.length; i++) {
+        h += '<div class="meter"><div class="m-l">' + esc(d[i].name) + ' · ' + Math.round(d[i].pct) + ' % · ' + go(d[i].free) + ' Go libres</div><div class="bar"><i style="width:' + Math.round(d[i].pct) + '%"></i></div></div>';
+      }
+      rows.innerHTML = h;
+    };
+  };
+  WIDGETS.net = netCard;
+  WIDGETS.uptime = function (o, el) {
+    el.innerHTML = '<div class="eyebrow">Allumé depuis</div><div class="big-num">–</div><div class="sub"></div>';
+    var num = el.children[1], sub = el.children[2];
+    o.update = function (v) {
+      if (!v) { return; }
+      var s = v.uptime || 0, d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+      num.textContent = d > 0 ? d + ' j ' + h + ' h' : h + ' h ' + pad2(m);
+      sub.textContent = d > 0 ? 'et ' + m + ' min' : 'depuis le démarrage';
+    };
+  };
+
   /* ----- Cartes ludiques et utilitaires locaux (sans le PC) ----- */
   function onHold(e, ms, fn) {
     var t = null;
