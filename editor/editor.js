@@ -26,6 +26,26 @@ const ACTIONS = {
   focus_settings: { label: 'Paramètres de notifications (mode Concentration)' },
 };
 
+// Présentation des actions dans le sélecteur : catégorie, icône, description courte.
+const ACTION_CATS = [
+  ['Son et média', ['media', 'volume_step', 'volume_mute_toggle', 'mic_mute_toggle', 'audio_output_cycle']],
+  ['Tablette', ['open_page', 'dark_mode_toggle', 'keep_awake_toggle']],
+  ['Lancer et saisir', ['open', 'keys', 'text', 'script', 'screenshot']],
+  ['Système du PC', ['lock', 'screen_off', 'focus_settings', 'sleep', 'restart', 'shutdown']],
+];
+const ACTION_UI = {
+  media: ['player-play', 'Multimédia', 'Lecture, pause, piste suivante…'], volume_step: ['volume-2', 'Volume +/−', 'Monte ou baisse le volume'],
+  volume_mute_toggle: ['volume-off', 'Couper le son', 'Muet / rétabli'], mic_mute_toggle: ['microphone-off', 'Couper le micro', 'Muet / rétabli'],
+  audio_output_cycle: ['headphones', 'Sortie audio', 'Passe à la suivante'], open_page: ['folder', 'Ouvrir une page', 'Navigation sur la tablette'],
+  dark_mode_toggle: ['moon', 'Mode sombre', 'Bascule le thème Windows'], keep_awake_toggle: ['coffee', 'Rester éveillé', 'Empêche la veille'],
+  open: ['external-link', 'Ouvrir…', 'Appli, fichier ou adresse'], keys: ['keyboard', 'Raccourci clavier', 'Ex. ctrl+shift+m'],
+  text: ['pencil', 'Saisir du texte', 'Tape un texte'], script: ['terminal-2', 'Commande PowerShell', 'Exécutée en silence'],
+  screenshot: ['screenshot', 'Capture d’écran', 'Dans Images\Padrs'], lock: ['lock', 'Verrouiller', 'Verrouille la session'],
+  screen_off: ['device-desktop', 'Éteindre l’écran', 'Sans éteindre le PC'], focus_settings: ['bell-off', 'Concentration', 'Réglages de notifications'],
+  sleep: ['zzz', 'Mise en veille', 'Met le PC en veille'], restart: ['refresh', 'Redémarrer', 'Redémarre le PC'], shutdown: ['power', 'Éteindre', 'Éteint le PC'],
+};
+let actPick = false;
+
 const WIDGETS = {
   now_playing: { label: 'Lecture en cours', size: [2, 1] },
   clock: { label: 'Horloge', size: [1, 1] },
@@ -290,7 +310,15 @@ function renderInspector() {
   }
   if (c.type === 'button') {
     const kind = c.action?.kind || 'keys';
-    html += `<h3>Action</h3><label>Ce bouton…<select data-f="akind">${Object.entries(ACTIONS).map(([k, a]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select></label>`;
+    const cur = ACTION_UI[kind] || ['tool', ACTIONS[kind].label, ''];
+    html += `<h3>Action</h3><div class="act-cur">${iconHtml('tabler:' + cur[0])}<div class="tx"><b>${esc(cur[1])}</b><span>${esc(ACTIONS[kind].label)}</span></div>
+      <button class="small" data-act="act-toggle">${actPick ? 'Fermer' : 'Changer'}</button></div>`;
+    if (actPick) {
+      html += '<div class="act-pick">' + ACTION_CATS.map(([cat, ks]) => `<div class="act-cat">${esc(cat)}</div><div class="act-grid">${ks.map((k) => {
+        const u = ACTION_UI[k];
+        return `<button class="act-tile ${k === kind ? 'on' : ''} ${['shutdown', 'restart', 'sleep'].includes(k) ? 'warn' : ''}" data-akind-pick="${k}" title="${esc(ACTIONS[k].label)}">${iconHtml('tabler:' + u[0])}<b>${esc(u[1])}</b><span>${esc(u[2])}</span></button>`;
+      }).join('')}</div>`).join('') + '</div>';
+    }
     (ACTIONS[kind].fields || []).forEach((f) => { html += fieldHtml(f, c.action?.[f.k], `data-a="${f.k}" data-num="${f.t === 'number' ? 1 : 0}"`); });
     if (kind === 'open_page') html += `<button class="small" data-act="goto-folder">Aller à cette page</button> <button class="small" data-act="fold-folder">Convertir en écran de cette page</button>`;
     if (['shutdown', 'restart'].includes(kind)) html += '<p class="hint">⚠ Aucune confirmation n’est demandée sur la tablette.</p>';
@@ -333,7 +361,7 @@ function iconSection(c) {
 
 // ---------------------------------------------------------------- créations et modifications
 
-function select(i) { sel = i; renderGrid(); renderInspector(); }
+function select(i) { sel = i; actPick = false; renderGrid(); renderInspector(); }
 
 function addCell(c) {
   cells().push(setScreen(c));
@@ -407,6 +435,19 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('button, .page-item, .gcell, .slot');
   if (!t) return;
   const act = t.dataset.act;
+  if (t.dataset.akindPick !== undefined) {
+    const c = cells()[sel], v = t.dataset.akindPick;
+    if (c && ACTIONS[v]) {
+      if (c.action?.kind !== v) {
+        const a = { kind: v };
+        (ACTIONS[v].fields || []).forEach((fl) => (a[fl.k] = typeof fl.def === 'function' ? fl.def() : fl.def));
+        c.action = a; touch(); renderGrid(); renderPages();
+      }
+      actPick = false; renderInspector();
+    }
+    return;
+  }
+  if (act === 'act-toggle') { actPick = !actPick; renderInspector(); return; }
   if (act === 'rename') {
     e.stopPropagation();
     const id = t.dataset.page, name = prompt('Nouveau nom de la page ?', cfg.pages[id].name);

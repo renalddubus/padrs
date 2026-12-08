@@ -85,3 +85,17 @@ textarea { min-height: 70px; resize: vertical; font-family: Consolas, monospace;
 .grid.pv-alafrench .gcell { border-radius: 0; }
 .grid.pv-alafrench .slot { border-radius: 0; }
 .grid.pv-papier .gcell.danger, .grid.pv-rdr2 .gcell.danger, .grid.pv-gta6 .gcell.danger, .grid.pv-alafrench .gcell.danger { border-color: var(--danger); }
+
+/* Sélecteur d'action */
+.act-cur { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.act-cur > .ic { width: 26px; height: 26px; color: var(--accent); flex: none; }
+.act-cur .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.act-cur .tx b { font-size: 14px; } .act-cur .tx span { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-pick { margin-top: 8px; }
+.act-cat { font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; }
+.act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.act-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 9px 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; font: inherit; cursor: pointer; min-width: 0; }
+.act-tile:hover { border-color: #444853; background: #22252e; } .act-tile.on { border-color: var(--accent); outline: 1px solid var(--accent); }
+.act-tile .ic { width: 20px; height: 20px; margin-bottom: 4px; color: var(--accent); }
+.act-tile b { font-size: 13px; } .act-tile span { color: var(--muted); font-size: 11px; line-height: 1.25; }
+.act-tile.warn .ic { color: var(--danger); }
