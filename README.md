@@ -1,6 +1,5 @@
 # Padrs
 
-
 Turns an old tablet (an iPad 2 running iOS 9.3.5) into a macropad and widget dashboard for a Windows PC, in the spirit of dustyPad. The server is written in Rust; the tablet only needs Safari.
 
 ## Installation
