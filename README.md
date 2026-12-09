@@ -1,4 +1,5 @@
-﻿# Padrs
+# Padrs
+n**Français** · [English](README.en.md)
 
 Transforme une vieille tablette (iPad 2 sous iOS 9.3.5) en macropad et tableau de widgets pour un PC Windows, dans l'esprit de dustyPad. Le serveur est écrit en Rust ; la tablette n'a besoin que de Safari.
 
